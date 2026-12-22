@@ -13,6 +13,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Expenses are what gets logged on the trip.** Paid-ahead costs never appear in the logging list. An expense counts against its planned cost.
 - **Budget display.** Money left is green in parentheses, down to and including ($0). Past the budget it is red, without parentheses, and shows only the overage. $30 spent against $20 shows red $10.
 - **Money screen** shows Budgeted, Actual and Diff.
+- **Inputs are iPhone-style selectors by default.** Plus and minus for numbers, wheels for dates and times, switches for on or off, lists for choices. Typing is only for names, notes and exact prices.
 - **Run of show** puts travel, park hours, rides, meals, plans and expenses on one timeline.
 
 - **Fish Extender only with a cruise.** It has two views: Deliver (one list in ship order) and Gifts (what to get ready, per group). Pasting a sheet again updates rooms instead of adding them twice.

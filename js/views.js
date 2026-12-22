@@ -59,7 +59,7 @@ function showRows(t, d) {
     note: x.part ? PARTS[x.part].name + (x.ok ? ', ' + PARTS[x.part].ok : '') : x.kind === 'll' ? 'Lightning Lane, ' + (LL_NOTE[x.ll] || 'wished for') : '',
     warn: x.part && !x.ok ? `Not ${PARTS[x.part].ok} yet` : '' }));
   if (d.park) {
-    const h = d.hours.split(/\s+to\s+|\s*[-–]\s*/i), o = to24(h[0]), c = to24(h[1]);
+    const [o, c] = hourPair(d.hours);
     if (o) l.push({ t: o, kind: 'park', x: d.park + ' opens', html: hoursNote(d) });
     if (c) l.push({ t: c > o ? c : '23:59', label: clock(c), kind: 'park', x: d.park + ' closes' });
     if (!o) l.push({ t: '', kind: 'park', x: d.park + ' hours', html: hoursNote(d) });
@@ -130,7 +130,7 @@ function expenseForm(t, d) {
     ...t.costs.filter(c => c.onTrip && c.calc !== 'meals' && c.name !== 'Other').map(c => { const p = costPlan(t, c); return ['c:' + c.id, E(c.name) + (p != null ? ' ' + balance(p, costSpent(t, c)) : '')]; }),
     ['food', 'Other food'], ['other', 'Something else'],
   ];
-  return `<form data-f="expense" data-v="${E(d.id)}" style="display:grid;gap:10px">${radios('what', opts, next ? 'i:' + next.id : opts[0][0])}<div class="sp"><input id="xa" name="amt" inputmode="decimal" placeholder="$" aria-label="Amount" autocomplete="off" required><input id="xn" name="note" placeholder="Note, optional" aria-label="Note" maxlength="60"><button class="go">Log it</button></div></form>`;
+  return `<form data-f="expense" data-v="${E(d.id)}" style="display:grid;gap:10px">${radios('what', opts, next ? 'i:' + next.id : opts[0][0], true)}<div class="sp"><input id="xa" name="amt" inputmode="decimal" placeholder="$" aria-label="Amount" autocomplete="off" required><input id="xn" name="note" placeholder="Note, optional" aria-label="Note" maxlength="60"><button class="go">Log it</button></div></form>`;
 }
 
 // ── Money ──

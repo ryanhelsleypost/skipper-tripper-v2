@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-4';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Purple Rubber Ducky';
+const VERSION = '2026-12-22-5';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Orange Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -19,6 +19,10 @@ const dayDiff = (a, b) => Math.round((toDate(a) - toDate(b)) / 864e5);
 const fmt = (s, o) => toDate(s).toLocaleDateString('en-US', o);
 const clock = t => { if (!t) return 'Any time'; const [h, m] = t.split(':'); return (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM'); };
 const to24 = s => { const m = /^\s*(\d+)(?::(\d+))? ?([ap])/i.exec(s || ''); return m ? String(m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0)).padStart(2, '0') + ':' + (m[2] || '00') : ''; };
+
+// Park hours are kept as text like "9 AM to 9:30 PM"; these turn that into two times and back.
+const hourPair = s => { const p = (s || '').split(/\s+to\s+|\s*[-–]\s*/i); return [to24(p[0]), to24(p[1])]; };
+const hourText = (o, c) => o && c ? [o, c].map(t => clock(t).replace(':00', '')).join(' to ') : '';
 
 // Money. $0 shows whole dollars, $c shows cents when there are any.
 const $0 = n => '$' + Math.round(n).toLocaleString('en-US');

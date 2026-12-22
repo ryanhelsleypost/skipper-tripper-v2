@@ -2,7 +2,7 @@
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
 h1,h2,h3,p,ul{margin:0;padding:0}
 h2{font-size:22px;line-height:1.15;font-weight:800}
 h3{font-size:17px;font-weight:700}
@@ -50,7 +50,7 @@ section>.row:first-child{margin-bottom:10px}
 .it time{width:70px;flex:none;font-size:14px;color:var(--dim)}
 .it.done .f{text-decoration:line-through;color:var(--dim)}
 .ck{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center}
-.ck i{width:26px;height:26px;border-radius:50%;border:2px solid var(--dim);display:grid;place-items:center;font:800 15px/1 Figtree,sans-serif}
+.ck i{width:26px;height:26px;border-radius:50%;border:2px solid var(--dim);display:grid;place-items:center;font:800 15px/1 -apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif}
 .ck[aria-pressed=true] i{background:var(--navy);border-color:var(--navy);color:#fff}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-block:1px solid var(--line);padding:14px 0}
 .sum b{display:block;font-size:25px;line-height:1.1;font-weight:800}
@@ -132,3 +132,47 @@ details[open] summary::after{content:"−"}
 nav button[hidden]{display:none}
 nav .col{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:auto}
 .code{font:700 19px/1.4 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:12px;padding:12px;text-align:center;user-select:all;-webkit-user-select:all}
+
+/* iPhone-style sheets and controls. New inputs should use these: .grp rows, stepper(), tick(), radios(). */
+:root{--sheet:light-dark(#f2f2f7,#1c1c1e);--card:light-dark(#fff,#2c2c2e);--sep:light-dark(#c6c6c8,#48484a);--fill:light-dark(#e3e3e8,#3a3a3c);--on:#34c759}
+button,label{touch-action:manipulation}
+dialog{background:var(--sheet);padding:0 16px calc(24px + env(safe-area-inset-bottom,0px));border-radius:14px 14px 0 0;max-height:92dvh}
+.bar0{position:sticky;top:0;z-index:2;margin:0 -16px;padding:18px 56px 10px;min-height:58px;background:var(--sheet);text-align:center}
+.bar0::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--sep)}
+.bar0 h2{font-size:17px;font-weight:600;line-height:1.35}
+.bar0 button{position:absolute;right:8px;top:9px;width:44px;height:44px;padding:0;display:grid;place-items:center;color:var(--dim)}
+.bar0 button::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--fill);z-index:-1}.bar0 button{z-index:0}
+.cap{font-size:14px;font-weight:600;color:var(--dim);padding:6px 16px 0;margin-bottom:-6px}
+.grp,dialog .two,dialog form>label:not(.ch),dialog details .g>label,dialog .g>label:not(.ch){display:block;background:var(--card);border-radius:12px;overflow:hidden}
+main .grp{background:var(--soft)}
+.grp>*,dialog .two>label,dialog form>label:not(.ch),dialog .g>label:not(.ch){display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 16px;font-size:17px;font-weight:400;position:relative}
+.grp>*+*::before,dialog .two>label+label::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+dialog label>input:not([type=checkbox],[type=radio],[type=file]),dialog label>select{flex:1;width:auto;border:0;background:none;text-align:right;padding:0;color:var(--dim);font-size:17px;min-height:44px}
+dialog label>input:focus,dialog label>select:focus{color:var(--ink);outline:0}dialog label:focus-within{box-shadow:inset 0 0 0 2px var(--link)}
+dialog label>input[type=date],dialog label>input[type=time]{flex:none;margin-left:auto;background:var(--fill);color:var(--ink);border-radius:8px;padding:0 10px;min-height:36px;text-align:center}
+dialog label>select{text-align-last:right;max-width:70%;margin-left:auto}
+dialog form>input,dialog .sp>input,dialog textarea{border:0;background:var(--card);font-size:17px;min-height:50px;padding-inline:16px}
+dialog .sp>input[type=time]{padding-inline:8px}
+.stp label{display:block;flex:1;font-size:17px;font-weight:400}dialog .stp label:focus-within{box-shadow:none}
+.pm{display:flex;align-items:center;flex:none}
+.pm button{width:47px;min-height:44px;padding:0;font-size:24px;font-weight:400;line-height:1;position:relative;z-index:0}
+.pm button::before{content:"";position:absolute;inset:5px 0;background:var(--fill);z-index:-1}.pm button:first-child::before{border-radius:9px 0 0 9px}.pm button:last-child::before{border-radius:0 9px 9px 0}.pm button:active::before{background:var(--sep)}
+.pm .val{display:flex;align-items:center;justify-content:center;width:64px}.pm .val i{font-style:normal;color:var(--dim)}
+.pm input{width:42px;min-height:44px;padding:0;border:0;background:none;text-align:center;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}.pm input[readonly]{width:100%;pointer-events:none}
+.sw,.pickrow{cursor:pointer}.sw>span,.pickrow>span{flex:1}
+label.grp.sw{display:flex;align-items:center;min-height:50px;padding:3px 16px;font-size:17px;font-weight:400}
+.sw>input{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;min-height:0;padding:0;border:0;border-radius:16px;background:var(--fill);position:relative;transition:background .2s}
+.sw>input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0003;transition:transform .2s}
+.sw>input:checked{background:var(--on)}.sw>input:checked::after{transform:translateX(20px)}
+.pickrow>input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;min-height:0;padding:0;border:0;background:none;position:relative}
+.pickrow>input:checked::after{content:"";position:absolute;left:8px;top:2px;width:7px;height:14px;border:solid var(--link);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
+.segc{display:flex;background:var(--fill);border-radius:9px;padding:2px}.segc .ch{flex:1}
+.segc .ch>span{flex:1;padding:9px 4px;border-radius:7px;background:none;font-size:14px;font-weight:500;text-align:center;line-height:1.25;display:grid;place-items:center}
+.segc .ch input:checked+span{background:light-dark(#fff,#636366);color:var(--ink);font-weight:600;box-shadow:0 1px 4px #0002}
+dialog .wrap .ch>span{background:var(--card)}dialog .wrap .ch input:checked+span{background:var(--navy)}
+dialog .alt{background:var(--card)}dialog .go,dialog form>.alt{min-height:50px;font-size:17px;font-weight:600}
+dialog details{border:0;background:var(--card)}dialog details summary{font-size:17px;font-weight:400;min-height:50px}
+dialog details .two,dialog details .g>label{background:none!important;border-radius:0!important}dialog details .g{gap:0}dialog details .two>label,dialog details .g>label{padding-inline:4px!important;border-top:.5px solid var(--sep)}
+dialog ul{background:var(--card);border-radius:12px;padding:0 14px}dialog ul:empty{display:none}dialog li:last-child{border-bottom:0}
+dialog .dim,dialog .warn{padding-inline:16px}dialog li .dim,dialog li .warn,dialog button .dim,dialog h3 .dim,dialog details .dim{padding-inline:0}
+.grp.sw>*{display:block;min-height:0;padding:0}.grp.sw>input{min-height:0;height:31px}.grp.sw>*::before{content:none!important}

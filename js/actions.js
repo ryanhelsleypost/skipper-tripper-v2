@@ -16,6 +16,13 @@ const ACT = {
   update: () => location.reload(),
   sample: () => { change('Sample trip added', () => { const t = sampleTrip(); S.trips.push(t); S.cur = t.id; }); go('show'); },
 
+  hoursOk: b => { change('Hours marked as checked today', t => { t.days.find(d => d.id === b.v).checked = today_(); }); again(); },
+  step: (b, el) => {
+    const i = document.getElementById(b.v), by = +el.dataset.by, min = +i.dataset.min, max = +i.dataset.max, was = num(i.value);
+    // Steps land on round numbers: from $22, plus goes to $25.
+    const size = Math.abs(by), at = was ?? 0, next = by > 0 ? Math.floor(at / size + 1e-9) * size + size : Math.ceil(at / size - 1e-9) * size - size, v = Math.max(min, Math.min(max, next));
+    i.value = i.dataset.blank && v <= 0 ? '' : v; i.dispatchEvent(new Event('input', { bubbles: true }));
+  },
   startSync: () => { startSharing(); again(); }, stopSync: (b, el) => twice(b, el, 'Tap again to stop. Your trips stay on this phone', () => { stopSharing(); again(); }),
   startGuests: () => { change('', t => { t.guest = newCode(); }); publishSoon(); watchTicks(); again(); },
   endGuests: (b, el) => twice(b, el, 'Tap again to end access for every guest', async () => { await endGuests(trip()); again(); }),
@@ -127,7 +134,7 @@ const FORM = {
     change('Day saved', t => {
       const d = t.days.find(d => d.id === b.v), was = d.park, plain = s => !s || s === was || /^Day \d+$/.test(s); d.title = o.title.trim();
       if ('park' in o && o.park !== was) { if (plain(d.title)) d.title = o.park; d.park = o.park; d.hours = d.checked = ''; }
-      else if ('hours' in o) { d.hours = o.hours.trim(); d.checked = d.hours ? today_() : ''; }
+      else if ('opens' in o && [o.opens, o.closes].join() !== hourPair(d.hours).join()) { d.hours = hourText(o.opens, o.closes); d.checked = d.hours ? today_() : ''; }
       if (!d.title) d.title = 'Day ' + (t.days.indexOf(d) + 1);
     }); again();
   },
@@ -174,7 +181,7 @@ const CHANGE = {
 };
 
 // The only buttons that do anything while a guest's trip is open.
-const GUEST_OK = ['tab', 'close', 'trips', 'sheet', 'pickTrip', 'look', 'filter', 'jump', 'undo', 'update', 'sample', 'lineOk', 'cabinDone', 'fishGroup', 'printFish', 'whoAmI', 'iAm', 'startSync', 'stopSync', 'sendCode', 'export', 'leave'];
+const GUEST_OK = ['step', 'tab', 'close', 'trips', 'sheet', 'pickTrip', 'look', 'filter', 'jump', 'undo', 'update', 'sample', 'lineOk', 'cabinDone', 'fishGroup', 'printFish', 'whoAmI', 'iAm', 'startSync', 'stopSync', 'sendCode', 'export', 'leave'];
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
   if (el) { if (asGuest() && !GUEST_OK.includes(el.dataset.a)) return; if (!/^(del(Trip|Group)|stopSync|endGuests)$/.test(el.dataset.a)) armed = ''; ACT[el.dataset.a]({ a: el.dataset.a, v: el.dataset.v ?? '' }, el); }
