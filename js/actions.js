@@ -12,7 +12,7 @@ const finish = () => { const b = behind; behind = null; if (b) open_(...b); else
 
 const ACT = {
   tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; from(); open_(b.v); },
-  part: b => open_('part', b.v), day: b => { behind = null; open_('day', b.v); }, edit: b => { from(); open_('edit', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
+  part: b => TRAVEL.includes(b.v) ? go('travel') : open_('part', b.v), day: b => { behind = null; open_('day', b.v); }, edit: b => { from(); const t = trip(), k = TRAVEL.find(k => (t.parts[k] || []).some(x => x.id === b.v)); open_(k === 'flight' ? 'flight' : k ? 'ground' : 'edit', b.v); }, ground: b => { from(); open_('ground', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
   cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && isLane(c) && laneBudget(trip()) != null ? 'lanes' : c && isExc(c) && excBudget(trip()) != null ? 'excs' : c && c.calc === 'meals' ? 'meals' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
   look: b => { look = +b.v; if (S.tab !== 'today') S.tab = 'today'; draw(); }, filter: b => { filter = b.v; draw(); }, moneyView: b => { moneyView = b.v; draw(); },
   jump: () => $('#day' + liveDay(trip())).scrollIntoView({ behavior: calm() }),
@@ -210,12 +210,22 @@ const FORM = {
   item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind || '' })); }); again(); },
   day: (o, b, form) => { saveDay(o, b.v); close_(); },
   flight: (o, b, form) => {
-    const f = { airline: o.airline.trim(), num: o.num.trim(), from: o.from.trim().toUpperCase(), to: o.to.trim().toUpperCase(), arr: o.arr, seat: o.seat.trim(), conf: o.conf.trim(), next: !!o.next, on: new FormData(form).getAll('on') };
+    const f = { airline: o.airline.trim(), num: o.num.trim(), from: o.from.trim().toUpperCase(), to: o.to.trim().toUpperCase(), arr: o.arr, seat: o.seat.trim(), conf: o.conf.trim(), next: !!o.next, on: new FormData(form).getAll('on'), notes: o.notes.trim(), link: o.link.trim(), early: num(o.early), drive: num(o.drive), ready: num(o.ready) };
     if (!f.airline && !f.num && !f.from && !f.to) { toast('Add an airline, a flight number or the airports.'); return; }
     change('Flight saved', t => {
       if (!t.parts.flight) setPart(t, 'flight', true);
       let x = b.v.startsWith('new') ? null : find(t, b.v); if (!x) t.parts.flight.push(x = mkLine(''));
-      Object.assign(x, { f, x: flightTitle(f), day: o.day, t: o.t, ok: !!o.ok });
+      Object.assign(x, { f, x: flightTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee) });
+    }); finish();
+  },
+  ground: (o, b) => {
+    const s = k => (o[k] || '').trim(), rental = o.type === 'rental';
+    const f = { type: o.type, company: s('company'), from: s('from'), to: rental ? '' : s('to'), mins: rental ? null : num(o.mins), endDay: rental ? s('endDay') : '', endT: rental ? s('endT') : '', endAt: rental ? s('endAt') : '', conf: s('conf'), notes: s('notes'), link: s('link') };
+    const di = id => trip().days.findIndex(d => d.id === id); if (rental && f.endDay && o.day && di(f.endDay) < di(o.day)) { toast('The return day needs to be on or after pickup.'); return; }
+    change('Saved', t => {
+      const k = rental ? 'car' : 'ride'; if (!t.parts[k]) setPart(t, k, true);
+      let x = b.v === 'new' ? null : find(t, b.v); if (!x) x = mkLine(''); TRAVEL.forEach(p => { if (t.parts[p]) t.parts[p] = t.parts[p].filter(y => y !== x); }); t.parts[k].push(x);   // a change of kind can move it between lists
+      Object.assign(x, { f, x: rideTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee) });
     }); finish();
   },
   edit: (o, b) => {
@@ -232,7 +242,7 @@ const FORM = {
     change(msg, t => { t.exps.push({ id: newId(), day: b.v, amt, note: o.note.trim() || (o.what === 'food' ? 'Other food' : ''), ...target(t, o.what) }); if (x && x.meal !== 's') find(t, x.id).done = true; });
   },
   exp: (o, b) => { const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; } change('Expense saved', t => Object.assign(t.exps.find(e => e.id === b.v), { amt, note: o.note.trim() }, target(t, o.what))); close_(); },
-  cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); c.plan = num(o.plan); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && c.plan != null; }); close_(); },
+  cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); if ('plan' in o) c.plan = num(o.plan); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && costPlan(t, c) != null; }); close_(); },
   meals: o => { change('Meal amounts saved', t => { t.rates = { ...Object.fromEntries(Object.keys(MEALS).map(k => [k, num(o[k]) || null])), group: true }; if (!dailyRate(t)) t.rates = null; applyRates(t, !!o.reset); if (!t.rates) t.days.forEach(d => { d.items = d.items.filter(x => !(x.auto && x.x === MEALS[x.meal][0] && !wasLogged(t, x.id))); }); }); finish(); },
   cruiseCosts: o => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
@@ -250,6 +260,11 @@ const FORM = {
 };
 
 const CHANGE = {
+  cost: el => {
+    const c = trip().costs.find(c => c.name === el.value);
+    if (el.checked && !c) change('', t => t.costs.push(mkCost(el.value)));
+    else if (!el.checked && c) { if (c.plan != null || (costPlan(trip(), c) != null && !['tips', 'drinks'].includes(c.calc)) || costSpent(trip(), c)) { el.checked = true; toast('That one has money on it. Open it in Money to remove it.'); return; } change('', t => { t.costs = t.costs.filter(x => x.id !== c.id); }); }
+  },
   part: el => { change(PARTS[el.value].name + (el.checked ? ' added' : ' removed'), t => setPart(t, el.value, el.checked)); again(); },
   map: el => { const m = [...pasted.result.map]; if (el.value) m.forEach((v, i) => { if (v === el.value) m[i] = ''; }); m[el.dataset.i] = el.value; pasted.result = readSheet(pasted.raw, m); again(); $('#d details').open = true; },
   restore: async el => {
@@ -289,6 +304,13 @@ document.addEventListener('change', e => {
   if (el.name === 'style') { Object.entries(DINING[el.value][1]).forEach(([k, n]) => { $('#m' + k).value = n * people(trip()); }); mealTotal(); }
   if ($('#fw') && el.form && el.form.contains($('#fw'))) $('#fw').hidden = true;
   if (/^(start|end|board|leave)$/.test(el.name) && el.form.elements.start) followDates(el);
+  if (el.id === 'gk') {   // a rental asks different questions: redraw, keeping what's typed
+    const f = el.form, keep = Object.fromEntries(new FormData(f)), id = sheet[1], old = f.dataset.v;
+    const wrap = document.createElement('div'); const x = old === 'new' ? null : find(trip(), old), t0 = trip(), hold = JSON.stringify(t0);
+    const tmp = mkLine('', { id: 'tmp', day: keep.day || '', t: keep.t || '', ok: !!keep.ok, fee: num(keep.fee), f: { ...GROUND, ...(x && x.f), ...Object.fromEntries(Object.keys(GROUND).filter(k => k in keep).map(k => [k, k === 'mins' ? num(keep[k]) : keep[k]])), type: el.value, company: '' } });
+    const had = t0.parts.ride; t0.parts.ride = [tmp]; wrap.innerHTML = SHEETS.ground('tmp'); if (had) t0.parts.ride = had; else delete t0.parts.ride;
+    const nf = wrap.querySelector('form'); nf.dataset.v = old; const del = nf.querySelector('[data-a=delItem]'); if (del) { if (old === 'new') del.remove(); else del.dataset.v = old; } f.replaceWith(nf); return;
+  }
   if (el.name === 'where' && el.value === 'dcl') { const q = el.form.elements; $('#cruisedates').hidden = !el.checked; if (el.checked && !q.board.value) { q.board.value = q.start.value; q.leave.value = q.end.value; } }
 });
 $('#d').addEventListener('close', () => { sheet = null; armed = ''; });
@@ -309,11 +331,11 @@ function sampleTrip() {
   t.parts.cruise.push(mkLine('Port arrival time', { day: D[4].id, t: '11:30' }));
   t.parts.pack.push(mkLine('Ponchos', { ok: true }), mkLine('Swimsuits'), mkLine('Lanyards', { ok: true }));
   spend(0, 'Meals and snacks', 121, '', meal(0, 'd', 'Dinner at the hotel', 114, 1)); spend(1, 'Meals and snacks', 58, '', meal(1, 'l', 'Quick lunch', 66, 1)); spend(1, 'Lightning Lane', 78, 'Multi Pass');
-  spend(2, 'Meals and snacks', 39, '', meal(2, 'b', 'Breakfast to go', 42, 1)); meal(2, 'l', 'Lunch in World Showcase', 75); meal(2, 'd', 'Dinner reservation', 180); spend(2, 'Meals and snacks', 12, 'Pretzel', meal(2, 's', 'Snacks', 30)); spend(2, 'Merch', 45, 'Ears'); meal(3, 'l', 'Quick lunch', 66);
+  spend(2, 'Meals and snacks', 39, '', meal(2, 'b', 'Breakfast to go', 42, 1)); meal(2, 'l', 'Lunch in World Showcase', 75); meal(2, 'd', 'Dinner reservation', 180); spend(2, 'Meals and snacks', 12, 'Pretzel', meal(2, 's', 'Snacks', 30)); spend(2, 'Souvenirs and merch', 45, 'Ears'); meal(3, 'l', 'Quick lunch', 66);
   D[1].items.push(mkItem('10:40', "Peter Pan's Flight", { kind: 'll', ll: 'got', done: true }), mkItem('21:00', 'Fireworks', { done: true }));
   D[2].items.push(mkItem('08:30', 'Rope drop', { done: true }), mkItem('10:20', 'Test Track', { kind: 'll', ll: 'got', done: true }), mkItem('14:10', "Remy's Ratatouille Adventure", { kind: 'll', ll: 'got' }), mkItem('21:00', 'Fireworks'));
   D[3].items.push(mkItem('08:30', 'Rope drop'), mkItem('', 'Slinky Dog Dash', { kind: 'll' })); D[6].items.push(mkItem('09:00', 'Beach'));
-  [['Flights', 1180], ['Hotel', 2140], ['Park tickets', 1650], ['Cruise fare', 3200]].forEach(([n, plan]) => cost(n, { plan, guess: false, paid: true })); cost('Lightning Lane', { plan: 180 }); cost('Merch', { plan: 250 });
+  [['Flights', 1180], ['Hotel', 2140], ['Park tickets', 1650], ['Cruise fare', 3200]].forEach(([n, plan]) => cost(n, { plan, guess: false, paid: true })); cost('Lightning Lane', { plan: 180 }); cost('Souvenirs and merch', { plan: 250 });
   addSheet(t, readSheet('Stateroom\tFamily Name\tFirst Names\tAges\tFavorites\tAllergies\n7528\tRivera\tAna, Leo\t38F, 7M\tLeo - Goofy\tNone\n6142\tChen\tMay, Theo, Pip\t41F, 40M, 3F\tPip - Dumbo; May - Belle\tTheo - peanuts\n8590\tOkafor\tSam\t29M\tStar Wars\tNo').rows.map(r => ({ ...r, group: 'Kids exchange' })));
   t.fish.groups[0].gifts.push({ id: newId(), x: 'Mini cups', qty: 3, done: true }, { id: newId(), x: 'Candy bags', qty: 3, done: false }); t.fish.cabins[1].done = true; setCruise(t, 4, 7);
   return t;

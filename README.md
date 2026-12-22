@@ -17,7 +17,9 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Every day has a kind:** travel, park, water park, off, cruise or miscellaneous. Its title follows until you name it.
 - **Usual meal amounts** are for the whole group, per trip, and carry to the next trip. They fill in every day except cruise days. A meal changed or cleared on its day is left alone.
 - **Prices are for the whole group**, Lightning Lane and excursions included. Only the crew tip and drink rates are per person.
-- **Each kind of day shows only what it needs.** Travel: flights and transfers. Park: hours, Lightning Lane, meals. Water park: hours and meals. Cruise: what's happening, plus excursions, no meals.
+- **Transportation is entered once, on the Travel tab.** Flights, rentals and rides show on their day, in the run of show, and add up in Money. Nothing is added for you. Guests never see prices, confirmation numbers, seats, notes or links.
+- **Costs are picked from a list** (`COST_PICKS` in `js/places.js`), each starting blank.
+- **Each kind of day shows only what it needs.** Travel: that day's transportation. Park: hours, Lightning Lane, meals. Water park: hours and meals. Cruise: what's happening, plus excursions, no meals.
 - **Several parks in a day** are `hops` on the day. Travel, embarkation and disembarkation days can take parks too.
 - **Park hours start as the usual ones for that month** (2026, in `js/places.js`), shown as "Usually", until someone enters or confirms real ones.
 - **Run of show** puts travel, park hours, rides, meals, plans and expenses on one timeline.

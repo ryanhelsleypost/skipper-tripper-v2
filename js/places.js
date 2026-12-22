@@ -173,3 +173,12 @@ const USUAL_HOURS = {
   'California Adventure': [...Array(5).fill(dl('9 PM', '10 PM')), ...Array(3).fill(dl('10 PM', '10 PM')), dl('9 PM', '9 PM'), dl('9 PM', '10 PM'), dl('9 PM', '10 PM'), dl('10 PM', '10 PM')],
 };
 const usualHours = (park, date) => { const d = toDate(date), m = (USUAL_HOURS[park] || [])[d.getMonth()]; return !m ? '' : typeof m === 'string' ? m : m[[0, 5, 6].includes(d.getDay()) ? 1 : 0]; };
+
+const RENTALS = ['Alamo', 'Avis', 'Budget', 'Dollar', 'Enterprise', 'Hertz', 'National', 'Payless', 'Sixt', 'Thrifty'];
+
+// Costs you can drop in from "Add a cost", from Skipper 1.0's lists. Nothing here is added on its own, and none has a price.
+// [name, what the trip needs for it to be offered]
+const COST_PICKS = {
+  'Pay ahead': [['Flights'], ['Hotel'], ['Rental car'], ['Parking'], ['Park tickets', 'parks'], ['Event tickets'], ['Cruise fare', 'cruise'], ['Crew tips', 'cruise'], ['Fish Extender gifts', 'cruise'], ['Travel insurance'], ['Animal care']],
+  'Set aside for the trip': [['Meals and snacks'], ['Souvenirs and merch'], ['Lightning Lane', 'parks'], ['Excursions'], ['Drinks', 'cruise'], ['Specialty dining', 'cruise'], ['Rides'], ['Photos'], ['Spa'], ['Cash tips'], ['Extras']],
+};

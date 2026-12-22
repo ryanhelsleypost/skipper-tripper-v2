@@ -193,3 +193,9 @@ dialog .prow>input{flex:1;border:0;background:none;padding:0;font-size:17px;min-
 dialog .grp label.sw{display:flex}
 .rowbtn{width:100%;justify-content:center;color:var(--link)!important;font-size:16px!important}label.wide>input{text-align:left!important;color:var(--ink)!important}
 .counts{margin-bottom:14px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.adds{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tcard{margin-top:12px}main .pass{background:var(--soft)}
+.gl{display:flex;gap:12px;font-size:16px}.gl .dim{width:70px;flex:none}
+.leave{display:flex;gap:8px;border-top:1px dashed var(--sep);padding-top:10px}.leave>span{flex:1;font-size:13px;color:var(--dim)}.leave b{display:block;font-size:17px;color:var(--ink)}
+nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
+#toast[popover]{width:auto;color:#fff;overflow:visible}#toast[popover]:not(:popover-open){display:none}
+#toast[popover] button{display:none}   /* can't be tapped while a sheet is open; back once it closes */

@@ -7,9 +7,9 @@ const ART = {
   park: '<g stroke="#ffc83d" stroke-width="3" fill="none"><circle cx="478" cy="44" r="34"/><path d="M478 10v68M444 44h68M454 20l48 48M502 20l-48 48M478 44l-18 52M478 44l18 52"/></g><path d="M40 96C90 96 100 26 142 26s40 58 84 58 44-44 82-44 42 56 92 56" fill="none" stroke="#fff" stroke-width="5"/><path stroke="#6fa3d3" stroke-width="3" d="M112 48v48M142 28v68M172 48v48M280 50v46M308 42v54M336 54v42"/><path fill="#d8412f" d="M124 14h13v12h-13zM141 12h13v12h-13z"/>',
   city: '<circle cx="180" cy="26" r="16" fill="#ffc83d"/><path fill="#1d5c94" d="M0 60h50V40h46v20h60V30h44v30h60V44h50v16h50V28h46v32h60V42h54v18h120v36H0z"/><path fill="#2f86c4" d="M20 96V66h50v30zM100 96V52h40v44zM230 96V34h16V20h6V6h4v14h6v14h16v62zM330 96V58h48v38zM420 96V46l22-14 22 14v50zM520 96V62h60v34z"/><path stroke="#ffe08a" stroke-width="4" stroke-dasharray="4 7" d="M112 60v32M126 60v32M242 44v48M262 44v48M345 66v26M362 66v26M436 54v38M450 54v38M540 70v22M560 70v22"/>',
 };
-const TABS = ['plan', 'show', 'today', 'money', 'fish', 'pack'];
+const TABS = ['plan', 'travel', 'show', 'today', 'money', 'fish', 'pack'];
 // Which tabs show: guests never get Plan or Money.
-const tabsFor = t => t.guestOf ? ['today', 'show', ...(t.parts.pack ? ['pack'] : []), ...(t.parts.fish ? ['fish'] : [])] : ['plan', 'show', 'today', 'money'];
+const tabsFor = t => t.guestOf ? ['today', 'show', ...(t.parts.pack ? ['pack'] : []), ...(t.parts.fish ? ['fish'] : [])] : ['plan', 'travel', 'show', 'today', 'money'];
 
 function draw() {
   drawnOn = today_();
@@ -28,7 +28,7 @@ function draw() {
   $('#tn').textContent = t.name;
   $('#ts').textContent = fmt(t.start, { month: 'short', day: 'numeric' }) + ' to ' + fmt(endOf(t), { month: 'short', day: 'numeric' }) + (i >= 0 ? `, day ${i + 1} of ${t.days.length}` : w > 0 ? `, ${plural(w, 'day')} to go` : ', finished');
   $('#art').innerHTML = t.parts.parks ? ART.park : t.parts.cruise ? ART.ship : ART.city;
-  $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: vMoney, fish: vFish, pack: vPack }[S.tab](t);
+  $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: vMoney, fish: vFish, pack: vPack, travel: vTravel }[S.tab](t);
 }
 
 // ── Plan ──
@@ -52,9 +52,9 @@ function tripCounts(t) {
   return out;
 }
 function vPlan(t) {
-  const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks');
+  const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks' && !TRAVEL.includes(k));
   return `<section><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>${(l => l.length ? `<div class="sum counts">${l.map(([n, x]) => `<div><b>${n}</b><span class="dim">${x}</span></div>`).join('')}</div>` : '')(tripCounts(t))}
-    <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day' : 'set amounts'}</small></button></div></section>
+    <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="tab" data-v="travel">Travel <small>${(l => l.length ? l.filter(x => x.ok).length + ' of ' + l.length : 'add details')(TRAVEL.flatMap(k => t.parts[k] || []))}</small></button><button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day' : 'set amounts'}</small></button></div></section>
   <section><div class="row"><h2 class="f">Days</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><ul class="days">${t.days.map((d, i) => {
     const s = dateOf(t, i), all = dayAll(t, d), ll = all.filter(x => x.kind === 'll').length, ml = d.items.filter(x => x.meal), o = all.length - ll - ml.length;
     const bits = [typeOf(t, d) === 'cruise' && !isAuto(d) ? SHIP_DAYS[shipDay(t, d)] : '', o ? plural(o, 'plan') : ll || ml.length ? '' : 'Nothing planned', ml.length ? 'Meals ' + $c(sum(ml, x => x.budget)) : '', ll ? ll + ' Lightning Lane' : ''].filter(Boolean).join(', ');
@@ -70,6 +70,9 @@ function showRows(t, d) {
   const l = dayAll(t, d).map(x => ({ t: x.t, kind: x.kind, x: x.x, done: x.done, id: x.id, budget: x.budget ?? null, spent: wasLogged(t, x.id) ? spentOn(t, x.id) : null,
     note: x.part ? PARTS[x.part].name + (x.ok ? ', ' + PARTS[x.part].ok : '') : x.kind === 'll' ? 'Lightning Lane, ' + (LL_NOTE[x.ll] || 'wished for') : x.kind === 'exc' ? 'Excursion' + (x.fee != null && !t.guestOf ? ', ' + $c(x.fee) : '') : mealNote(x),
     warn: x.part && !x.ok ? `Not ${PARTS[x.part].ok} yet` : '' }));
+  // The run-up to a flight, and giving a rental back.
+  (t.parts.flight || []).forEach(x => { const i = t.days.findIndex(y => y.id === x.day); (leavePlan(x) || []).forEach(([what, at, back]) => { if (i >= 0 && t.days[i - back] === d) l.push({ t: at, kind: 'travel', x: what + (what === 'At the airport' ? '' : ' for the airport').replace('up for the airport', 'up'), note: x.x, id: x.id, done: x.done, budget: null, spent: null }); }); });
+  (t.parts.car || []).filter(x => x.f && x.f.endDay === d.id).forEach(x => l.push({ t: x.f.endT, kind: 'travel', x: 'Return the rental car', note: [x.f.company, x.f.endAt].filter(Boolean).join(', '), id: x.id, budget: null, spent: null }));
   // Landing gets its own row, on the next day for an overnight flight.
   (t.parts.flight || []).filter(x => x.f && x.f.arr).forEach(x => { const i = t.days.findIndex(y => y.id === x.day); if (i >= 0 && t.days[i + (x.f.next ? 1 : 0)] === d) l.push({ t: x.f.arr, kind: 'travel', x: x.f.to ? 'Land at ' + x.f.to : 'Land', note: x.x, id: x.id, done: x.done, budget: null, spent: null }); });
   const ps = [d, ...d.hops].filter(p => p.park);
@@ -105,11 +108,11 @@ function itemRow(t, x, extra = '') {
 function stillOpen(t) {
   const out = [];
   Object.keys(PARTS).forEach(k => {
-    const l = t.parts[k]; if (!l || k === 'parks') return;
+    const l = t.parts[k]; if (!l || k === 'parks' || (TRAVEL.includes(k) && !l.length)) return;
     if (k === 'fish') { const g = t.fish.groups.flatMap(g => g.gifts).filter(x => !x.done).length; if (!t.fish.cabins.length) out.push(['tab', 'fish', 'Fish Extender: no cabins yet']); else if (g) out.push(['tab', 'fish', `Fish Extender: ${plural(g, 'gift')} to get ready`]); return; }
     const u = l.filter(x => !x.ok).length;
     if (!l.length && k === 'cruise' && cruiseSpan(t)) return;
-    if (!l.length) out.push(['part', k, PARTS[k].name + ': nothing added yet']); else if (u) out.push(['part', k, `${PARTS[k].name}: ${u} not ${PARTS[k].ok}`]);
+    if (!l.length) out.push(['part', k, PARTS[k].name + ': nothing added yet']); else if (u) out.push([TRAVEL.includes(k) ? 'tab' : 'part', TRAVEL.includes(k) ? 'travel' : k, `${PARTS[k].name}: ${u} not ${PARTS[k].ok}`]);
   });
   if (t.parts.cruise && !cruiseSpan(t)) out.push(['sheet', 'cruiseCosts', 'Cruise dates not set']);
   const hrs = t.days.filter((d, i) => { const w = dayDiff(dateOf(t, i), today_()); return parksOf(d).length && w >= 0 && w <= 60 && [d, ...d.hops].some(p => p.park && !p.checked); }); if (hrs.length) out.push(['day', hrs[0].id, plural(hrs.length, 'park day') + ' with hours to confirm']);
@@ -163,10 +166,10 @@ function vMoney(t) {
       return meals.length || loose.length ? `<table class="bt" style="margin-bottom:22px">${head(fmt(dateOf(t, i), { weekday: 'short', month: 'short', day: 'numeric' }))}<tbody>${meals.map(x => tr(x.x, x.budget, spentOn(t, x.id))).join('')}${loose.map(e => tr(expName(t, e), null, e.amt)).join('')}</tbody></table>` : '';
     }).join('') || '<p class="dim">Nothing budgeted or logged yet.</p>'}</section>`;
   }
-  const line = ({ c, plan }) => `<button class="mo" data-a="cost" data-v="${E(c.id)}"><span class="row"><b class="f">${E(c.name)}</b>${plan == null ? `<span class="txt">${c.calc === 'meals' ? 'Plan meals' : c.calc ? 'Set dates' : 'Add cost'}</span>` : `<b>${$c(plan)}</b>`}</span><span class="dim">${plan == null ? 'Blank until you know it' : c.calc === 'meals' ? 'Added up from the meals on each day' : isLane(c) && laneBudget(t) != null ? 'Added up from your park days' : isExc(c) && excBudget(t) != null ? 'Added up from your cruise days' : c.calc ? `Worked out from ${plural(t.nights, 'night')}` : c.onTrip ? 'Your budget' : (c.guess ? 'Your guess' : 'Booked price') + (c.paid ? ', paid' : ', not paid yet')}</span></button>`;
+  const line = ({ c, plan }) => `<button class="mo" data-a="cost" data-v="${E(c.id)}"><span class="row"><b class="f">${E(c.name)}</b>${plan == null ? `<span class="txt">${c.calc === 'meals' ? 'Plan meals' : c.calc ? 'Set dates' : 'Add cost'}</span>` : `<b>${$c(plan)}</b>`}</span><span class="dim">${plan == null ? 'Blank until you know it' : c.calc === 'meals' ? 'Added up from the meals on each day' : isLane(c) && laneBudget(t) != null ? 'Added up from your park days' : isExc(c) && excBudget(t) != null ? 'Added up from your cruise days' : TRAVEL_COST[c.name] && travelSum(t, c) != null ? 'Added up from Travel' + (c.onTrip ? '' : c.paid ? ', paid' : ', not paid yet') : c.calc ? `Worked out from ${plural(t.nights, 'night')}` : c.onTrip ? 'Your budget' : (c.guess ? 'Your guess' : 'Booked price') + (c.paid ? ', paid' : ', not paid yet')}</span></button>`;
   return seg + `<section><div class="sum">${[[sum(ahead, r => r.c.paid ? r.plan : 0), 'Paid'], [sum(ahead, r => r.c.paid ? 0 : r.plan), 'Still to pay'], [setAside, 'Set aside']].map(([n, l]) => `<div><b>${$0(n)}</b><span class="dim">${l}</span></div>`).join('')}</div>
     ${blank ? `<p class="warn" style="margin-top:10px">${plural(blank, 'cost')} ${blank === 1 ? 'is' : 'are'} blank and not in these totals.</p>` : ''}</section>
-  <section><div class="row"><h2 class="f">Pay ahead</h2><button class="txt" data-a="cost" data-v="">Add a cost</button></div>${ahead.map(line).join('') || '<p class="dim">Nothing yet.</p>'}</section>
+  <section><div class="row"><h2 class="f">Pay ahead</h2><button class="txt" data-a="sheet" data-v="addCosts">Add costs</button></div>${ahead.map(line).join('') || '<p class="dim">Nothing yet.</p>'}</section>
   <section><div class="row"><h2>Set aside for the trip</h2></div><p class="dim">Expenses you log count against these.</p>${aside.map(line).join('')}</section>`;
 }
 
@@ -174,4 +177,13 @@ function vMoney(t) {
 function vPack(t) {
   const l = t.parts.pack || [], own = t.me ? l.filter(x => x.who === t.me || !x.who) : l;
   return `<section><div class="row"><h2 class="f">${t.me ? E(t.me) + "'s packing" : 'Packing'}</h2>${t.names.length ? '<button class="txt" data-a="whoAmI">Not you?</button>' : ''}</div><p class="dim">${own.filter(x => x.ok).length} of ${own.length} packed</p><ul>${own.map(x => `<li class="it"><button class="ck" data-a="lineOk" data-v="${E(x.id)}" aria-pressed="${x.ok}" aria-label="Packed: ${E(x.x)}"><i>${x.ok ? '✓' : ''}</i></button><span class="f">${E(x.x)}${x.who ? '' : '<br><span class="dim">Shared</span>'}</span></li>`).join('') || '<li class="dim">Nothing to pack yet.</li>'}</ul></section>`;
+}
+
+// ── Travel: flights, rentals and rides, in the order they happen ──
+function vTravel(t) {
+  const all = TRAVEL.flatMap(k => (t.parts[k] || []).map(x => ({ x, k, i: t.days.findIndex(d => d.id === x.day) }))).sort((a, b) => (a.i < 0 ? 99 : a.i) - (b.i < 0 ? 99 : b.i) || byTime(a.x, b.x));
+  const total = sum(all, a => a.x.fee), booked = all.filter(a => a.x.ok).length; let day = null;
+  return `<section><div class="row"><h2 class="f">Transportation</h2></div>${all.length ? `<div class="sum counts"><div><b>${booked} of ${all.length}</b><span class="dim">Booked</span></div><div><b>${$c(total)}</b><span class="dim">Added so far</span></div></div>` : '<p>Add each flight, rental and ride once. They show on their travel day, in the run of show, and in Money if you add a price.</p>'}
+  ${all.map(({ x, k, i }) => { const h = i !== day ? `<h3 class="zone">${i < 0 ? 'No day yet' : dayLabel(t, i) + (/^Day \d+$/.test(t.days[i].title) ? '' : ', ' + E(t.days[i].title))}</h3>` : ''; day = i; return h + `<div class="tcard">${k === 'flight' ? flightCard(t, x) : rideCard(t, x)}</div>`; }).join('')}</section>
+  <section><div class="row"><h2>Add</h2></div><div class="adds">${[['flight', 'new', 'Flight'], ['ground', 'new:arrive', 'Airport to hotel'], ['ground', 'new:depart', 'Hotel to airport'], ['ground', 'new:rental', 'Rental car'], ...(t.parts.cruise ? [['ground', 'new:port', 'Ride to the port']] : []), ['ground', 'new:own', 'Drive or train'], ['ground', 'new:other', 'Something else']].map(([k, v, l]) => `<button class="alt" data-a="${k}" data-v="${v}">${l}</button>`).join('')}</div></section>`;
 }
