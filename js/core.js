@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-3';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Green Rubber Ducky';
+const VERSION = '2026-12-22-4';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Purple Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -62,7 +62,7 @@ const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: 
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', ...o });
 const mkDay = title => ({ id: newId(), title, park: '', hours: '', checked: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Merch')], exps: [], fish: { groups: [], cabins: [] }, names: [], guest: '', ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Merch')], exps: [], fish: { groups: [], cabins: [] }, names: [], guest: '', board: '', leave: '', ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -74,8 +74,24 @@ function setPart(t, k, on) {
   // A cost line goes too, unless a price or an expense is on it.
   t.costs = t.costs.filter(c => !PARTS[k].costs.includes(c.name) || c.plan != null || t.exps.some(e => e.cost === c.id));
   if (k === 'parks') t.days.forEach(d => { d.park = d.hours = d.checked = ''; });
+  if (k === 'cruise') setCruise(t, -1, -1);
   if (k === 'cruise' && t.parts.fish) setPart(t, 'fish', false);   // cabins stay in t.fish and come back if it's turned on again
 }
+
+// Cruise dates: puts the sailing on the trip's days and works out the nights. -1 clears it.
+const SHIP_TITLE = /^(Board the ship|Cruise day \d+|Leave the ship)$/;
+function setCruise(t, from, to) {
+  const set = from >= 0 && to > from && to < t.days.length;
+  t.days.forEach((d, i) => {
+    if (SHIP_TITLE.test(d.title)) d.title = d.park || 'Day ' + (i + 1);
+    if (!set || i < from || i > to) return;
+    if (i > from && i < to) d.park = d.hours = d.checked = '';
+    if (/^Day \d+$/.test(d.title)) d.title = i === from ? 'Board the ship' : i === to ? 'Leave the ship' : 'Cruise day ' + (i - from + 1);
+  });
+  t.board = set ? t.days[from].id : ''; t.leave = set ? t.days[to].id : ''; t.nights = set ? to - from : null;
+}
+const cruiseSpan = t => { const i = t.days.findIndex(d => d.id === t.board), j = t.days.findIndex(d => d.id === t.leave); return i >= 0 && j > i ? [i, j] : null; };
+const atSea = (t, d) => { const s = cruiseSpan(t), i = t.days.indexOf(d); return !!s && i > s[0] && i < s[1]; };
 
 // Lookups
 let S = null, sheet = null, prev = null, toastTimer;
@@ -127,6 +143,7 @@ function store() {   // trips and sync state are written together, so one can ne
 function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops anything that isn't the right type
   const str = v => typeof v === 'string' ? v : '', time = v => /^\d\d:\d\d$/.test(v) ? v : '', arr = v => Array.isArray(v) ? v : [], id_ = v => str(v).replace(/[^\w-]/g, '_').slice(0, 40), n = (v, d) => Number.isFinite(v) ? v : d;
   const out = mkTrip({ id: id_(t.id) || newId(), name: str(t.name) || 'Trip', kind: KINDS[t.kind] || t.kind === 'wdw+dlr' ? t.kind : 'other', start: /^\d{4}-\d\d-\d\d$/.test(t.start) ? t.start : today_(), adults: n(t.adults, 1), kids: n(t.kids, 0), nights: n(t.nights, null), tip: n(t.tip, 16), drink: n(t.drink, 40), names: arr(t.names).map(str).filter(Boolean).slice(0, 30), guest: /^[A-Z2-9]{16}$/.test(t.guest) ? t.guest : '' });
+  out.board = id_(t.board); out.leave = id_(t.leave);   // day ids, so they move with the trip
   if (t.sample) out.sample = true;
   if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }
   out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',

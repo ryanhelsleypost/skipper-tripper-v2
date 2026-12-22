@@ -95,6 +95,7 @@ function stillOpen(t) {
     const u = l.filter(x => !x.ok).length;
     if (!l.length) out.push(['part', k, PARTS[k].name + ': nothing added yet']); else if (u) out.push(['part', k, `${PARTS[k].name}: ${u} not ${PARTS[k].ok}`]);
   });
+  if (t.parts.cruise && !cruiseSpan(t)) out.push(['sheet', 'cruiseCosts', 'Cruise dates not set']);
   const hrs = t.days.filter(d => d.park && !d.hours); if (hrs.length) out.push(['day', hrs[0].id, plural(hrs.length, 'park day') + ' without hours']);
   const empty = t.days.filter(d => !dayAll(t, d).length); if (empty.length) out.push(['day', empty[0].id, plural(empty.length, 'day') + ' wide open']);
   const blank = t.costs.filter(c => costPlan(t, c) == null).length; if (blank) out.push(['tab', 'money', plural(blank, 'cost') + ' still blank']);
@@ -146,7 +147,7 @@ function vMoney(t) {
       return meals.length || loose.length ? `<table class="bt" style="margin-bottom:22px">${head(fmt(dateOf(t, i), { weekday: 'short', month: 'short', day: 'numeric' }))}<tbody>${meals.map(x => tr(x.x, x.budget, spentOn(t, x.id))).join('')}${loose.map(e => tr(expName(t, e), null, e.amt)).join('')}</tbody></table>` : '';
     }).join('') || '<p class="dim">Nothing budgeted or logged yet.</p>'}</section>`;
   }
-  const line = ({ c, plan }) => `<button class="mo" data-a="cost" data-v="${E(c.id)}"><span class="row"><b class="f">${E(c.name)}</b>${plan == null ? `<span class="txt">${c.calc === 'meals' ? 'Plan meals' : c.calc ? 'Set nights' : 'Add cost'}</span>` : `<b>${$c(plan)}</b>`}</span><span class="dim">${plan == null ? 'Blank until you know it' : c.calc === 'meals' ? 'Added up from the meals on each day' : c.calc ? `Worked out from ${plural(t.nights, 'night')}` : c.onTrip ? 'Your budget' : (c.guess ? 'Your guess' : 'Booked price') + (c.paid ? ', paid' : ', not paid yet')}</span></button>`;
+  const line = ({ c, plan }) => `<button class="mo" data-a="cost" data-v="${E(c.id)}"><span class="row"><b class="f">${E(c.name)}</b>${plan == null ? `<span class="txt">${c.calc === 'meals' ? 'Plan meals' : c.calc ? 'Set dates' : 'Add cost'}</span>` : `<b>${$c(plan)}</b>`}</span><span class="dim">${plan == null ? 'Blank until you know it' : c.calc === 'meals' ? 'Added up from the meals on each day' : c.calc ? `Worked out from ${plural(t.nights, 'night')}` : c.onTrip ? 'Your budget' : (c.guess ? 'Your guess' : 'Booked price') + (c.paid ? ', paid' : ', not paid yet')}</span></button>`;
   return seg + `<section><div class="sum">${[[sum(ahead, r => r.c.paid ? r.plan : 0), 'Paid'], [sum(ahead, r => r.c.paid ? 0 : r.plan), 'Still to pay'], [setAside, 'Set aside']].map(([n, l]) => `<div><b>${$0(n)}</b><span class="dim">${l}</span></div>`).join('')}</div>
     ${blank ? `<p class="warn" style="margin-top:10px">${plural(blank, 'cost')} ${blank === 1 ? 'is' : 'are'} blank and not in these totals.</p>` : ''}</section>
   <section><div class="row"><h2 class="f">Pay ahead</h2><button class="txt" data-a="cost" data-v="">Add a cost</button></div>${ahead.map(line).join('') || '<p class="dim">Nothing yet.</p>'}</section>

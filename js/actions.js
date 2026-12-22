@@ -55,6 +55,34 @@ const ACT = {
 };
 
 const checkDates = (s, e) => { const n = s && e ? dayDiff(e, s) + 1 : 0; const bad = n < 1 ? 'The last day needs to be on or after the first.' : n > 60 ? 'Trips can be up to 60 days.' : ''; if (bad) { $('#fw').textContent = bad; $('#fw').hidden = false; return 0; } return n; };
+// Reads the cruise dates off a form as day numbers within the trip, or null after showing what's wrong.
+function cruiseDays(o, start, days) {
+  const i = o.board ? dayDiff(o.board, start) : -1, j = o.leave ? dayDiff(o.leave, start) : -1;
+  const bad = !o.board || !o.leave ? 'Add both cruise dates.' : j <= i ? 'The day you leave the ship needs to be after the day you board.' : i < 0 || j >= days ? 'The cruise dates need to fall inside the trip dates.' : '';
+  if (bad) { $('#fw').textContent = bad; $('#fw').hidden = false; return null; }
+  return [i, j];
+}
+// Keeps the other dates near the one just picked, so nobody scrolls back through the calendar.
+// iPhones report every date the picker passes over, so this follows along until the other date is set by hand.
+function followDates(el) {
+  const f = el.form, q = n => f.elements[n], hand = f.hand = f.hand || {}, was = f.start0 || q('start').defaultValue; if (!el.value) return;
+  if (el.name === 'end') {   // a sailing that ran to the end of the trip still does
+    const old = f.end0 || q('end').defaultValue; f.end0 = el.value;
+    if (q('leave').defaultValue && !hand.leave && (q('leave').value === old || q('leave').value > el.value)) { q('leave').value = el.value; if (!hand.board && q('board').value >= el.value && q('start').value < el.value) q('board').value = q('start').value; }
+  }
+  if (el.name !== 'start') { hand[el.name] = true; }
+  else {
+    const by = was ? dayDiff(el.value, was) : 0; f.start0 = el.value;
+    if (!hand.end) q('end').value = was && q('end').value ? addDays(q('end').value, by) : el.value;
+    if (was) ['board', 'leave'].forEach(n => { if (hand[n] && q(n).value) q(n).value = addDays(q(n).value, by); });
+    if (q('end').value < el.value) q('end').value = el.value;
+    f.end0 = q('end').value;
+    if (was && q('board').defaultValue && !hand.board) ['board', 'leave'].forEach(n => { q(n).value = addDays(q(n).value, by); });
+    q('end').min = el.value;
+  }
+  if (!q('board').defaultValue) { if (!hand.board) q('board').value = q('start').value; if (!hand.leave) q('leave').value = hand.board && q('end').value < q('board').value ? q('board').value : q('end').value; }
+  else if (el.name === 'board' && !hand.leave && q('leave').value <= el.value) q('leave').value = el.value;
+}
 const whereTo = form => { const ks = new FormData(form).getAll('where'); if (ks.length) return ks; $('#fw').textContent = 'Pick at least one place.'; $('#fw').hidden = false; return null; };
 // Changes where a trip goes: only what was added or taken away is touched.
 function moveTo(t, ks) {
@@ -87,11 +115,11 @@ const FORM = {
       joinWith = ''; startSharing(c.code); close_(); toast('Joined. Your trips are on their way.');
     } catch (e) { btn.textContent = 'Join'; warn(e.message === 'none' ? "Nothing is shared under that code. Check it, or ask for a new one." : "Couldn't connect. Check your signal and try again."); }
   },
-  newTrip: (o, b, form) => { const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: kindFrom(ks), start: o.start, adults: count(o.adults, 1), kids: count(o.kids, 0) }); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (resorts(t).length) setPart(t, 'parks', true); if (ks.includes('dcl')) setPart(t, 'cruise', true); S.trips.push(t); S.cur = t.id; }); go('plan'); },
+  newTrip: (o, b, form) => { const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const cr = ks.includes('dcl') ? cruiseDays(o, o.start, n) : [-1, -1]; if (!cr) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: kindFrom(ks), start: o.start, adults: count(o.adults, 1), kids: count(o.kids, 0) }); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (resorts(t).length) setPart(t, 'parks', true); if (ks.includes('dcl')) { setPart(t, 'cruise', true); setCruise(t, ...cr); } S.trips.push(t); S.cur = t.id; }); go('plan'); },
   editTrip: (o, b, form) => {
-    const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const t = trip(), cut = t.days.slice(n), full = cut.filter(d => dayAll(t, d).length || dayExps(t, d).length);
+    const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const undated = trip().parts.cruise && !cruiseSpan(trip()) && !o.board && !o.leave, cr = !$('#cruisedates').hidden && !undated ? cruiseDays(o, o.start, n) : [-1, -1]; if (!cr) return; const t = trip(), cut = t.days.slice(n), full = cut.filter(d => dayAll(t, d).length || dayExps(t, d).length);
     if (full.length && !form.dataset.sure) { form.dataset.sure = 1; $('#fw').textContent = `This drops the last ${plural(cut.length, 'day')}, including anything planned or logged there. Tap Save again to go ahead.`; $('#fw').hidden = false; return; }
-    change('Trip saved', t => { moveTo(t, ks); t.name = o.name.trim() || t.name; t.start = o.start; t.adults = count(o.adults, 1); t.kids = count(o.kids, 0); t.names = [...new Set(o.names.split(',').map(s => s.trim()).filter(Boolean))].slice(0, 30); const gone = t.days.splice(n).map(d => d.id); while (t.days.length < n) t.days.push(mkDay('Day ' + (t.days.length + 1))); t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; }); }); look = null; draw(); close_();
+    change('Trip saved', t => { moveTo(t, ks); t.name = o.name.trim() || t.name; t.start = o.start; t.adults = count(o.adults, 1); t.kids = count(o.kids, 0); t.names = [...new Set(o.names.split(',').map(s => s.trim()).filter(Boolean))].slice(0, 30); const gone = t.days.splice(n).map(d => d.id); while (t.days.length < n) t.days.push(mkDay('Day ' + (t.days.length + 1))); t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; }); if (t.parts.cruise && !undated) setCruise(t, ...cr); }); look = null; draw(); close_();
   },
   line: (o, b) => { change('Added', t => { const xs = b.v === 'pack' ? o.x.split(',').map(s => s.trim()).filter(Boolean) : [o.x.trim()]; xs.forEach(x => t.parts[b.v].push(mkLine(x, { day: o.day || '', t: o.t || '', ok: !!o.ok, who: o.who || '' }))); }); again(); },
   item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind, budget: o.kind === 'meal' ? num(o.budget) : null })); }); again(); },
@@ -119,7 +147,7 @@ const FORM = {
   exp: (o, b) => { const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; } change('Expense saved', t => Object.assign(t.exps.find(e => e.id === b.v), { amt, note: o.note.trim() }, target(t, o.what))); close_(); },
   cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); c.plan = num(o.plan); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && c.plan != null; }); close_(); },
   meals: (o, b, form) => { const days = new FormData(form).getAll('day'); change('Meals planned', t => t.days.filter(d => days.includes(d.id)).forEach(d => Object.entries(MEALS).forEach(([k, m]) => { const a = num(o[k]); if (a == null) return; const x = d.items.find(x => x.meal === k), budget = a * people(t); if (x) x.budget = budget; else d.items.push(mkItem(m[1], m[0], { kind: 'meal', meal: k, budget })); }))); close_(); },
-  cruiseCosts: o => { change('Cruise costs updated', t => { t.nights = Math.max(1, parseInt(o.nights) || 1); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
+  cruiseCosts: o => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
   group: (o, b) => { change('Saved', t => { const g = t.fish.groups.find(g => g.id === b.v); g.name = o.name.trim(); if ('who' in o) g.who = o.who; }); close_(); },
   cabin: (o, b, form) => {
@@ -157,7 +185,9 @@ document.addEventListener('change', e => {
   const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);
   if (el.name === 'onTrip') $('#ahead').hidden = el.value === '1';
   if (el.id === 'bg') $('#bnl').hidden = el.value !== '+';
-  if (el.id === 'ns' && !$('#ne').value) $('#ne').value = el.value;
+  if ($('#fw') && el.form && el.form.contains($('#fw'))) $('#fw').hidden = true;
+  if (/^(start|end|board|leave)$/.test(el.name) && el.form.elements.start) followDates(el);
+  if (el.name === 'where' && el.value === 'dcl') { const q = el.form.elements; $('#cruisedates').hidden = !el.checked; if (el.checked && !q.board.value) { q.board.value = q.start.value; q.leave.value = q.end.value; } }
 });
 $('#d').addEventListener('close', () => { sheet = null; armed = ''; });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) { S.tab = h; draw(); } });
@@ -182,7 +212,7 @@ function sampleTrip() {
   D[3].items.push(mkItem('08:30', 'Rope drop'), mkItem('', 'Slinky Dog Dash', { kind: 'll' })); D[6].items.push(mkItem('09:00', 'Beach'));
   [['Flights', 1180], ['Hotel', 2140], ['Park tickets', 1650], ['Cruise fare', 3200]].forEach(([n, plan]) => cost(n, { plan, guess: false, paid: true })); cost('Lightning Lane', { plan: 180 }); cost('Merch', { plan: 250 });
   addSheet(t, readSheet('Stateroom\tFamily Name\tFirst Names\tAges\tFavorites\tAllergies\n7528\tRivera\tAna, Leo\t38F, 7M\tLeo - Goofy\tNone\n6142\tChen\tMay, Theo, Pip\t41F, 40M, 3F\tPip - Dumbo; May - Belle\tTheo - peanuts\n8590\tOkafor\tSam\t29M\tStar Wars\tNo').rows.map(r => ({ ...r, group: 'Kids exchange' })));
-  t.fish.groups[0].gifts.push({ id: newId(), x: 'Mini cups', qty: 3, done: true }, { id: newId(), x: 'Candy bags', qty: 3, done: false }); t.fish.cabins[1].done = true;
+  t.fish.groups[0].gifts.push({ id: newId(), x: 'Mini cups', qty: 3, done: true }, { id: newId(), x: 'Candy bags', qty: 3, done: false }); t.fish.cabins[1].done = true; setCruise(t, 4, 7);
   return t;
 }
 

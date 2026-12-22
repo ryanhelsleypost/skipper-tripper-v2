@@ -6,7 +6,7 @@
 const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 
 const FIELDS_OF = {
-  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'names', 'guest'],
+  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'names', 'guest', 'board', 'leave'],
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'n'],
