@@ -6,10 +6,10 @@
 const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 
 const FIELDS_OF = {
-  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'people', 'names', 'guest', 'board', 'leave'],
+  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'rates', 'people', 'names', 'guest', 'board', 'leave'],
   P: ['on'],                                                                    // part of the trip switched on
-  D: ['title', 'park', 'hours', 'checked', 'n'],
-  I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'n'],
+  D: ['title', 'type', 'skip', 'park', 'hours', 'checked', 'n'],
+  I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'n'],
   L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'n'],                       // a flight, hotel, packing... line
   C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'n'],
   E: ['day', 'cost', 'amt', 'note', 'item', 'n'],
@@ -165,7 +165,7 @@ function guestView(t) {
   const u = (type, id, f) => ((SY.shadow[`${t.id}~${type}~${id}/${f}`] || [])[1]) || 0, parts = {};
   Object.keys(t.parts).forEach(k => { parts[k] = t.parts[k].map(x => ({ id: x.id, x: x.x, ok: x.ok, day: x.day, t: x.t, done: x.done, who: x.who, n: x.n, u: u('L', x.id, 'ok') })); });
   return { id: t.id, name: t.name, kind: t.kind, start: t.start, adults: t.adults, kids: t.kids, names: t.names, parts,
-    days: t.days.map(d => ({ id: d.id, title: d.title, park: d.park, hours: d.hours, checked: d.checked, n: d.n, items: d.items.map(({ id, t, x, kind, done, meal, ll, n }) => ({ id, t, x, kind, done, meal, ll, n })) })),
+    days: t.days.map(d => ({ id: d.id, title: d.title, park: d.park, hours: d.hours, checked: d.checked, n: d.n, items: d.items.map(({ id, t, x, kind, done, meal, ll, res, n }) => ({ id, t, x, kind, done, meal, ll, res, n })) })),
     fish: { groups: t.fish.groups.map(g => ({ id: g.id, name: g.name, who: g.who, n: g.n, gifts: g.gifts })), cabins: t.fish.cabins.map(c => ({ ...c, u: u('B', c.id, 'done') })) } };
 }
 function publishSoon() { clearTimeout(viewTimer); viewTimer = setTimeout(publish, 400); }

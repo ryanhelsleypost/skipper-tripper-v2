@@ -46,19 +46,21 @@ function hoursNote(d) {
 function vPlan(t) {
   const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks');
   return `<section><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>
-    <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') || '<p class="dim">Nothing yet. Add only what this trip needs.</p>'}</div></section>
+    <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day each' : 'set amounts'}</small></button></div></section>
   <section><div class="row"><h2 class="f">Days</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><ul class="days">${t.days.map((d, i) => {
-    const s = dateOf(t, i), all = dayAll(t, d), ll = all.filter(x => x.kind === 'll').length, o = all.length - ll;
-    const bits = [o ? plural(o, 'plan') : ll ? '' : 'Nothing planned', ll ? ll + ' Lightning Lane' : ''].filter(Boolean).join(', ');
+    const s = dateOf(t, i), all = dayAll(t, d), ll = all.filter(x => x.kind === 'll').length, ml = d.items.filter(x => x.meal), o = all.length - ll - ml.length;
+    const bits = [o ? plural(o, 'plan') : ll || ml.length ? '' : 'Nothing planned', ml.length ? 'Meals ' + $c(sum(ml, x => x.budget)) : '', ll ? ll + ' Lightning Lane' : ''].filter(Boolean).join(', ');
     return `<li class="${i === n ? 'now' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}"><span class="dt">${fmt(s, { weekday: 'short' })}<b>${toDate(s).getDate()}</b></span><span class="f"><h3>${E(d.title)}</h3><span class="dim">${bits}</span>${d.park ? '<br>' + hoursNote(d) : ''}</span></button></li>`;
   }).join('')}</ul></section>`;
 }
 
 // ── Run of show ──
 const LL_NOTE = { got: 'booked', missed: "didn't get it" };
+// Under a restaurant's name: which meal it is, and whether it's reserved.
+const mealNote = x => x.meal && x.x !== MEALS[x.meal][0] ? MEALS[x.meal][0] + (x.res ? ', reservation booked' : '') : '';
 function showRows(t, d) {
   const l = dayAll(t, d).map(x => ({ t: x.t, kind: x.kind, x: x.x, done: x.done, id: x.id, budget: x.budget ?? null, spent: wasLogged(t, x.id) ? spentOn(t, x.id) : null,
-    note: x.part ? PARTS[x.part].name + (x.ok ? ', ' + PARTS[x.part].ok : '') : x.kind === 'll' ? 'Lightning Lane, ' + (LL_NOTE[x.ll] || 'wished for') : '',
+    note: x.part ? PARTS[x.part].name + (x.ok ? ', ' + PARTS[x.part].ok : '') : x.kind === 'll' ? 'Lightning Lane, ' + (LL_NOTE[x.ll] || 'wished for') : mealNote(x),
     warn: x.part && !x.ok ? `Not ${PARTS[x.part].ok} yet` : '' }));
   if (d.park) {
     const [o, c] = hourPair(d.hours);
@@ -85,7 +87,7 @@ function vShow(t) {
 // ── Today ──
 function itemRow(t, x, extra = '') {
   const under = x.kind === 'll' ? '<span class="dim">Lightning Lane' + (x.ll ? ', ' + LL_NOTE[x.ll] : '') + '</span>'
-    : x.kind === 'meal' ? t.guestOf ? '' : `<span class="dim">${x.budget != null ? balance(x.budget, spentOn(t, x.id)) + (spentOn(t, x.id) > x.budget ? ' over' : ' left') : wasLogged(t, x.id) ? $c(spentOn(t, x.id)) + ' spent' : 'No budget'}</span>`
+    : x.kind === 'meal' ? t.guestOf ? (mealNote(x) && `<span class="dim">${mealNote(x)}</span>`) : `<span class="dim">${mealNote(x) ? mealNote(x) + ', ' : ''}${x.budget != null ? balance(x.budget, spentOn(t, x.id)) + (spentOn(t, x.id) > x.budget ? ' over' : ' left') : wasLogged(t, x.id) ? $c(spentOn(t, x.id)) + ' spent' : 'No budget'}</span>`
     : x.part ? `<span class="${x.ok ? 'dim' : 'warn'}">${x.ok ? '' : 'Not '}${PARTS[x.part].ok}${x.ok ? '' : ' yet'}</span>` : '';
   return `<li class="it ${x.done ? 'done' : ''}">${t.guestOf ? '' : `<button class="ck" data-a="done" data-v="${E(x.id)}" aria-pressed="${x.done}" aria-label="Done: ${E(x.x)}"><i>${x.done ? '✓' : ''}</i></button>`}<time>${clock(x.t)}</time><span class="f">${E(x.x)}${under ? '<br>' + under : ''}</span>${extra}</li>`;
 }

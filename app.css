@@ -180,3 +180,9 @@ dialog .dim,dialog .warn{padding-inline:16px}dialog li .dim,dialog li .warn,dial
 dialog .prow>input{flex:1;border:0;background:none;padding:0;font-size:17px;min-height:44px}
 .ak{display:flex;flex:none;background:var(--fill);border-radius:9px;padding:2px}.ak button{min-height:36px;padding:0 11px;border-radius:7px;font-size:14px;font-weight:500}.ak button[aria-pressed=true]{background:light-dark(#fff,#636366);font-weight:600;box-shadow:0 1px 4px #0002}
 .px{flex:none;width:40px;padding:0;display:grid;place-items:center;color:var(--dim)}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.caprow{margin-bottom:-10px}.caprow .cap{padding-top:0;margin:0}
+.stp label small{display:block;font-size:13px;color:var(--dim)}
+.meal .where{padding-right:12px}.where select,.where input:not([type=time]){flex:1;border:0;background:none;padding:0;font-size:17px;min-height:44px;color:var(--link)}
+.where input[type=time],dialog input[type=time]{-webkit-appearance:none;appearance:none;min-width:0}
+.where input[type=time]{flex:none;width:auto;min-width:92px;border:0;background:var(--fill);border-radius:8px;padding:0 8px;min-height:36px;font-size:16px}
+.meal .pm .val{width:84px}.meal .pm input{width:60px}

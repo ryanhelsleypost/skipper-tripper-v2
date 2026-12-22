@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-7';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Red Rubber Ducky';
+const VERSION = '2026-12-22-8';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Teal Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -62,11 +62,11 @@ const ON_TRIP = ['Meals and snacks', 'Merch', 'Lightning Lane', 'Drinks', 'Rides
 const CALC = { 'Meals and snacks': 'meals', 'Crew tips': 'tips', 'Drinks': 'drinks' };
 const MEALS = { b: ['Breakfast', '08:00'], l: ['Lunch', '12:30'], d: ['Dinner', '18:00'], s: ['Snacks', ''] };
 
-const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: false, budget: null, meal: '', ll: '', ...o });
+const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: false, budget: null, meal: '', ll: '', auto: false, res: false, conf: '', ...o });
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', ...o });
-const mkDay = title => ({ id: newId(), title, park: '', hours: '', checked: '', items: [] });
+const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Merch')], exps: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Merch')], exps: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -82,17 +82,53 @@ function setPart(t, k, on) {
   if (k === 'cruise' && t.parts.fish) setPart(t, 'fish', false);   // cabins stay in t.fish and come back if it's turned on again
 }
 
+// Kinds of day. A day's title follows its kind (or park) until you name it yourself.
+const DAY_TYPES = { travel: 'Travel day', park: 'Park day', water: 'Water park day', off: 'Off day', cruise: 'Cruise day', misc: 'Miscellaneous' };
+const WATER = ['Typhoon Lagoon', 'Blizzard Beach'];
+const AUTO_TITLE = /^(Day \d+|Board the ship|Cruise day( \d+)?|Leave the ship|Travel day|Park day|Water park day|Off day|Miscellaneous)$/;
+const isAuto = d => !d.title || d.title === d.park || AUTO_TITLE.test(d.title);
+const onCruise = (t, d) => { const s = cruiseSpan(t), i = t.days.indexOf(d); return !!s && i >= s[0] && i <= s[1]; };
+const typeOf = (t, d) => d.type || (WATER.includes(d.park) ? 'water' : d.park ? 'park' : onCruise(t, d) ? 'cruise' : '');
+function autoTitle(t, d) {
+  const i = t.days.indexOf(d), s = cruiseSpan(t), ty = typeOf(t, d);
+  if (d.park) return d.park;
+  if (ty === 'cruise' && onCruise(t, d)) return i === s[0] ? 'Board the ship' : i === s[1] ? 'Leave the ship' : 'Cruise day ' + (i - s[0] + 1);
+  return DAY_TYPES[ty] || 'Day ' + (i + 1);
+}
+// Runs a change to the days, then refreshes every title that wasn't typed in.
+function retitle(t, fn) { const own = new Set(t.days.filter(d => !isAuto(d)).map(d => d.id)); fn(); t.days.forEach(d => { if (!own.has(d.id)) d.title = autoTitle(t, d); }); }
+
 // Cruise dates: puts the sailing on the trip's days and works out the nights. -1 clears it.
-const SHIP_TITLE = /^(Board the ship|Cruise day \d+|Leave the ship)$/;
 function setCruise(t, from, to) {
   const set = from >= 0 && to > from && to < t.days.length;
-  t.days.forEach((d, i) => {
-    if (SHIP_TITLE.test(d.title)) d.title = d.park || 'Day ' + (i + 1);
-    if (!set || i < from || i > to) return;
-    if (i > from && i < to) d.park = d.hours = d.checked = '';
-    if (/^Day \d+$/.test(d.title)) d.title = i === from ? 'Board the ship' : i === to ? 'Leave the ship' : 'Cruise day ' + (i - from + 1);
+  retitle(t, () => {
+    t.days.forEach((d, i) => {
+      if (d.type === 'cruise') d.type = '';
+      if (!set || i < from || i > to) return;
+      if (i > from && i < to) { d.park = d.hours = d.checked = ''; if (!d.type || d.type === 'park' || d.type === 'water') d.type = 'cruise'; }
+      else if (!d.type && !d.park) d.type = 'cruise';
+    });
+    t.board = set ? t.days[from].id : ''; t.leave = set ? t.days[to].id : ''; t.nights = set ? to - from : null;
   });
-  t.board = set ? t.days[from].id : ''; t.leave = set ? t.days[to].id : ''; t.nights = set ? to - from : null;
+  applyRates(t);
+}
+
+// Usual meal amounts (t.rates, per person). They fill in each day's meals and keep up with the headcount,
+// until you change a meal on a day (auto turns off) or clear it (skip).
+const DINING = { quick: ['Quick service', { b: 12, l: 20, d: 25, s: 10 }], mixed: ['Mixed', { b: 15, l: 30, d: 55, s: 12 }], table: ['Table service', { b: 28, l: 45, d: 85, s: 15 }] };   // from Skipper 1.0
+// Food on the ship is in the fare: nothing on full ship days, only breakfast before boarding, none on the morning you leave.
+const buysMeal = (t, d, k) => { const s = cruiseSpan(t), i = t.days.indexOf(d); return !s || i < s[0] || i > s[1] || (i === s[0] && k === 'b') || (i === s[1] && k !== 'b'); };
+function applyRates(t, reset) {
+  if (!t.rates) return;
+  t.days.forEach((d, i) => {
+    if (dateOf(t, i) < today_()) return;   // days gone by keep what they had
+    if (reset) d.skip = [];
+    Object.entries(MEALS).forEach(([k, m]) => {
+      const x = d.items.find(x => x.meal === k), want = buysMeal(t, d, k) && t.rates[k] ? t.rates[k] * people(t) : null, plain = x && x.x === m[0] && !wasLogged(t, x.id);
+      if (x) { if (reset || x.auto) { if (want == null && plain) d.items = d.items.filter(y => y !== x); else if (want != null) { x.budget = want; x.auto = true; } } }
+      else if (want != null && !d.skip.includes(k)) d.items.push(mkItem(m[1], m[0], { kind: 'meal', meal: k, budget: want, auto: true }));
+    });
+  });
 }
 const cruiseSpan = t => { const i = t.days.findIndex(d => d.id === t.board), j = t.days.findIndex(d => d.id === t.leave); return i >= 0 && j > i ? [i, j] : null; };
 const atSea = (t, d) => { const s = cruiseSpan(t), i = t.days.indexOf(d); return !!s && i > s[0] && i < s[1]; };
@@ -112,6 +148,7 @@ const spentOn = (t, itemId) => sum(t.exps.filter(e => e.item === itemId), e => e
 const wasLogged = (t, itemId) => t.exps.some(e => e.item === itemId);
 const dayExps = (t, d) => t.exps.filter(e => e.day === d.id);
 const expName = (t, e) => { const x = e.item && find(t, e.item); return x ? x.x : e.note || (t.costs.find(c => c.id === e.cost) || {}).name || 'Other'; };
+const dailyRate = t => t.rates ? sum(Object.values(t.rates), x => x) : 0;
 const mealBudget = t => { const l = t.days.flatMap(d => d.items).filter(x => x.kind === 'meal' && x.budget != null); return l.length ? sum(l, x => x.budget) : null; };
 const costPlan = (t, c) => c.calc === 'tips' ? (t.nights ? t.nights * t.tip * people(t) : null)
   : c.calc === 'drinks' ? (t.nights ? t.nights * t.drink * t.adults : null)
@@ -155,8 +192,9 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   out.board = id_(t.board); out.leave = id_(t.leave);   // day ids, so they move with the trip
   if (t.sample) out.sample = true;
   if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }
-  out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',
-    items: arr(d.items).map(x => mkItem(time(x.t), str(x.x), { n: n(x.n, 0), id: id_(x.id) || newId(), kind: str(x.kind), done: !!x.done, budget: n(x.budget, null), meal: str(x.meal), ll: str(x.ll) })) }));
+  if (t.rates && typeof t.rates === 'object') out.rates = Object.fromEntries(Object.keys(MEALS).map(k => [k, n(t.rates[k], null)]));
+  out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), type: DAY_TYPES[d.type] ? d.type : '', skip: arr(d.skip).filter(k => MEALS[k]), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',
+    items: arr(d.items).map(x => mkItem(time(x.t), str(x.x), { n: n(x.n, 0), id: id_(x.id) || newId(), kind: str(x.kind), done: !!x.done, budget: n(x.budget, null), meal: MEALS[x.meal] ? x.meal : '', ll: str(x.ll), auto: !!x.auto, res: !!x.res, conf: str(x.conf) })) }));
   if (!out.days.length) out.days = [mkDay('Day 1')];
   Object.keys(PARTS).forEach(k => { if (t.parts && t.parts[k]) out.parts[k] = arr(t.parts[k]).map(x => mkLine(str(x.x), { n: n(x.n, 0), who: str(x.who), id: id_(x.id) || newId(), ok: !!x.ok, day: id_(x.day), t: time(x.t), done: !!x.done })); });
   out.costs = arr(t.costs).map(c => mkCost(str(c.name), { n: n(c.n, 0), id: id_(c.id) || newId(), plan: n(c.plan, null), guess: !!c.guess, paid: !!c.paid, calc: str(c.calc), onTrip: !!c.onTrip }));

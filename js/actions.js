@@ -6,7 +6,7 @@ let armed = '';
 const twice = (b, el, warning, fn) => { const k = b.a + b.v; if (armed === k) { armed = ''; fn(); } else { armed = k; el.textContent = warning; el.classList.add('warn'); } };
 
 const ACT = {
-  tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; open_(b.v); },
+  tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; dayBehind = b.v === 'meals' && sheet && sheet[0] === 'day' ? sheet[1] : ''; open_(b.v); },
   part: b => open_('part', b.v), day: b => open_('day', b.v), edit: b => open_('edit', b.v), endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
   cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && c.calc === 'meals' ? 'meals' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
   look: b => { look = +b.v; if (S.tab !== 'today') S.tab = 'today'; draw(); }, filter: b => { filter = b.v; draw(); }, moneyView: b => { moneyView = b.v; draw(); },
@@ -44,7 +44,7 @@ const ACT = {
   delExp: b => { change('Expense removed', t => { t.exps = t.exps.filter(e => e.id !== b.v); }); close_(); },
   delTrip: (b, el) => twice(b, el, 'Tap again to delete the whole trip', () => { change('Trip deleted', t => { S.trips = S.trips.filter(x => x !== t); S.cur = (S.trips[0] || {}).id || ''; S.tab = 'plan'; }); close_(); }),
   moveLeft: b => { change('Moved to tomorrow', t => { const i = t.days.findIndex(d => d.id === b.v), d = t.days[i], l = d.items.filter(x => !x.done && !x.kind); d.items = d.items.filter(x => !l.includes(x)); t.days[i + 1].items.push(...l); }); close_(); },
-  lastMeals: () => { const l = lastMeals(trip()); Object.entries(l.amounts).forEach(([k, v]) => { $('#m' + k).value = v; }); },
+  lastMeals: () => { const l = lastMeals(trip()); Object.entries(l.amounts).forEach(([k, v]) => { $('#m' + k).value = v; }); mealTotal(); },
 
   fishView: b => { fishView = b.v; draw(); }, fishGroup: b => { fishGroup = b.v; draw(); }, printFish: () => printFish(trip()),
   cabinDone: b => asGuest() ? guestTick(b.v, !trip().fish.cabins.find(c => c.id === b.v).done) : change('', t => { const c = t.fish.cabins.find(c => c.id === b.v); c.done = !c.done; }),
@@ -110,6 +110,7 @@ function setPeople(t, l) {   // a new spelling follows through to packing and de
   l.forEach(p => { const old = t.people.find(x => x.id === p.id); if (old && old.name && p.name && old.name !== p.name) [...(t.parts.pack || []), ...t.fish.groups].forEach(x => { if (x.who === old.name) x.who = p.name; }); });
   t.people = l; t.names = namesOf(l); t.adults = l.filter(p => !p.kid).length; t.kids = l.length - t.adults;
   [...(t.parts.pack || []), ...t.fish.groups].forEach(x => { if (x.who && !t.names.includes(x.who)) x.who = ''; });
+  applyRates(t);
 }
 const whereTo = form => { const ks = new FormData(form).getAll('where'); if (ks.length) return ks; $('#fw').textContent = 'Pick at least one place.'; $('#fw').hidden = false; return null; };
 // Changes where a trip goes: only what was added or taken away is touched.
@@ -118,7 +119,8 @@ function moveTo(t, ks) {
   const cruise = ks.includes('dcl'); t.kind = kind;
   if (cruise !== was.includes('dcl')) setPart(t, 'cruise', cruise);
   if (!resorts(t).length) { if (t.parts.parks) setPart(t, 'parks', false); } else if (!was.some(k => PARKS[k])) setPart(t, 'parks', true);
-  const ok = parkList(t); t.days.forEach(d => { if (d.park && !ok.includes(d.park)) d.park = d.hours = d.checked = ''; });
+  const ok = [...parkList(t), ...(resorts(t).includes('wdw') ? WATER : [])], known = [...Object.values(PARKS).flat(), ...WATER];
+  retitle(t, () => t.days.forEach(d => { if (known.includes(d.park) && !ok.includes(d.park)) { d.park = d.hours = d.checked = ''; if (d.type === 'park' || d.type === 'water') d.type = ''; } }));
   if (t.kind === 'other' && t.parts.fish) setPart(t, 'fish', false);
 }
 // Turns the picked button ("i:<meal>", "c:<cost>", "food", "other") into what the expense counts against.
@@ -129,6 +131,29 @@ function target(t, what) {
   return { item: '', cost: named(what === 'food' ? 'Meals and snacks' : 'Other') };
 }
 
+// The day screen saves as you go; this writes whatever its form holds.
+function saveDay(o, id) {
+  change('', t => {
+    const d = t.days.find(d => d.id === id), was = typeOf(t, d);
+    retitle(t, () => {
+      if (o.type !== was) { d.type = o.type; if (!['park', 'water'].includes(o.type) || (o.type === 'water') !== (was === 'water')) d.park = d.hours = d.checked = ''; }
+      else if ('park' in o && o.park.trim() !== d.park) { d.park = o.park.trim(); d.hours = d.checked = ''; }
+      else if ('opens' in o && [o.opens, o.closes].join() !== hourPair(d.hours).join()) { d.hours = hourText(o.opens, o.closes); d.checked = d.hours ? today_() : ''; }
+    });
+    d.title = o.title.trim() || autoTitle(t, d);
+    Object.entries(MEALS).forEach(([k, m]) => {
+      const amt = num(o['a_' + k]), place = (o['p_' + k] || '').trim(); let x = d.items.find(x => x.meal === k);
+      if (amt == null && !place) { if (x && !wasLogged(t, x.id)) { d.items = d.items.filter(y => y !== x); if (!d.skip.includes(k)) d.skip = [...d.skip, k]; return; } if (!x) return; }
+      if (!x) { d.items.push(x = mkItem(m[1], m[0], { kind: 'meal', meal: k })); d.skip = d.skip.filter(y => y !== k); }
+      if (amt !== x.budget) { x.budget = amt; x.auto = false; }
+      if (k === 's') return;
+      const moved = (place || m[0]) !== x.x; x.x = place || m[0]; x.t = o['t_' + k] || '';
+      if (!place || moved) { x.res = false; x.conf = ''; } else { x.res = !!o['r_' + k]; if ('c_' + k in o) x.conf = o['c_' + k].trim(); }
+    });
+  });
+}
+function mealTotal() { const f = $('#mtot').closest('form'), a = sum(Object.keys(MEALS), k => num(f.elements[k].value)), n = people(trip()); $('#mtot').textContent = a ? `${$c(a)} each, ${$c(a * n)} a day for ${n}` : 'Nothing set yet'; }
+let dayBehind = '';   // the day to go back to after changing the usual amounts
 const FORM = {
   join: async (o, b, form) => {
     const c = readCode(o.code), warn = m => { $('#jw').textContent = m; $('#jw').hidden = false; }, btn = form.querySelector('.go');
@@ -142,7 +167,7 @@ const FORM = {
       joinWith = ''; startSharing(c.code); close_(); toast('Joined. Your trips are on their way.');
     } catch (e) { btn.textContent = 'Join'; warn(e.message === 'none' ? "Nothing is shared under that code. Check it, or ask for a new one." : "Couldn't connect. Check your signal and try again."); }
   },
-  newTrip: (o, b, form) => { const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const cr = ks.includes('dcl') ? cruiseDays(o, o.start, n) : [-1, -1]; if (!cr || noParkDays(form, ks, cr, n)) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: kindFrom(ks), start: o.start }); setPeople(t, readPeople()); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (resorts(t).length) setPart(t, 'parks', true); if (ks.includes('dcl')) { setPart(t, 'cruise', true); setCruise(t, ...cr); } S.trips.push(t); S.cur = t.id; }); go('plan'); },
+  newTrip: (o, b, form) => { const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const cr = ks.includes('dcl') ? cruiseDays(o, o.start, n) : [-1, -1]; if (!cr || noParkDays(form, ks, cr, n)) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: kindFrom(ks), start: o.start }); setPeople(t, readPeople()); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (resorts(t).length) setPart(t, 'parks', true); if (ks.includes('dcl')) { setPart(t, 'cruise', true); setCruise(t, ...cr); } const prior = S.trips.filter(x => mine(x) && x.rates).at(-1); if (prior) t.rates = { ...prior.rates }; applyRates(t); S.trips.push(t); S.cur = t.id; }); go('plan'); },
   editTrip: (o, b, form) => {
     const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const who = readPeople(), undated = trip().parts.cruise && !cruiseSpan(trip()) && !o.board && !o.leave, cr = !$('#cruisedates').hidden && !undated ? cruiseDays(o, o.start, n) : [-1, -1]; const sp = cruiseSpan(trip()), known = sp && sp[0] === 0 && sp[1] === trip().days.length - 1; if (!cr || (!known && noParkDays(form, ks, cr, n))) return; const t = trip();
     // Plans keep their dates when days are added or dropped at either end. If both ends move together, or the new dates don't touch the old ones, the plans move too.
@@ -154,21 +179,15 @@ const FORM = {
       const gone = cut.map(d => d.id); t.days = t.days.filter(d => !gone.includes(d.id));
       for (let k = 0; k < -front; k++) { const d = mkDay('Day 1'); d.n = (t.days[0] && t.days[0].n || Date.now()) - 1; t.days.unshift(d); }   // n keeps days in order on other phones
       while (t.days.length < n) t.days.push(mkDay('Day 1'));
-      t.days.forEach((d, i) => { if (/^Day \d+$/.test(d.title)) d.title = 'Day ' + (i + 1); });
+      t.days.forEach(d => { if (isAuto(d)) d.title = autoTitle(t, d); });
       t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; });
       if (t.parts.cruise && !undated) setCruise(t, ...cr);
+      applyRates(t);
     }); look = null; draw(); close_();
   },
   line: (o, b) => { change('Added', t => { const xs = b.v === 'pack' ? o.x.split(',').map(s => s.trim()).filter(Boolean) : [o.x.trim()]; xs.forEach(x => t.parts[b.v].push(mkLine(x, { day: o.day || '', t: o.t || '', ok: !!o.ok, who: o.who || '' }))); }); again(); },
-  item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind, budget: o.kind === 'meal' ? num(o.budget) : null })); }); again(); },
-  day: (o, b) => {
-    change('Day saved', t => {
-      const d = t.days.find(d => d.id === b.v), was = d.park, plain = s => !s || s === was || /^Day \d+$/.test(s); d.title = o.title.trim();
-      if ('park' in o && o.park !== was) { if (plain(d.title)) d.title = o.park; d.park = o.park; d.hours = d.checked = ''; }
-      else if ('opens' in o && [o.opens, o.closes].join() !== hourPair(d.hours).join()) { d.hours = hourText(o.opens, o.closes); d.checked = d.hours ? today_() : ''; }
-      if (!d.title) d.title = 'Day ' + (t.days.indexOf(d) + 1);
-    }); again();
-  },
+  item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind || '' })); }); again(); },
+  day: (o, b, form) => { saveDay(o, b.v); close_(); },
   edit: (o, b) => {
     change('Saved', t => {
       const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)); x.x = o.x.trim(); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll;
@@ -184,7 +203,7 @@ const FORM = {
   },
   exp: (o, b) => { const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; } change('Expense saved', t => Object.assign(t.exps.find(e => e.id === b.v), { amt, note: o.note.trim() }, target(t, o.what))); close_(); },
   cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); c.plan = num(o.plan); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && c.plan != null; }); close_(); },
-  meals: (o, b, form) => { const days = new FormData(form).getAll('day'); change('Meals planned', t => t.days.filter(d => days.includes(d.id)).forEach(d => Object.entries(MEALS).forEach(([k, m]) => { const a = num(o[k]); if (a == null) return; const x = d.items.find(x => x.meal === k), budget = a * people(t); if (x) x.budget = budget; else d.items.push(mkItem(m[1], m[0], { kind: 'meal', meal: k, budget })); }))); close_(); },
+  meals: o => { change('Meal amounts saved', t => { t.rates = Object.fromEntries(Object.keys(MEALS).map(k => [k, num(o[k]) || null])); if (!dailyRate(t)) t.rates = null; applyRates(t, !!o.reset); if (!t.rates) t.days.forEach(d => { d.items = d.items.filter(x => !(x.auto && x.x === MEALS[x.meal][0] && !wasLogged(t, x.id))); }); }); if (dayBehind) { const d = dayBehind; dayBehind = ''; open_('day', d); } else close_(); },
   cruiseCosts: o => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
   group: (o, b) => { change('Saved', t => { const g = t.fish.groups.find(g => g.id === b.v); g.name = o.name.trim(); if ('who' in o) g.who = o.who; }); close_(); },
@@ -219,11 +238,22 @@ document.addEventListener('click', e => {
   else if (e.target === $('#d') && e.clientY < $('#d').getBoundingClientRect().top) close_();
 });
 document.addEventListener('submit', e => { e.preventDefault(); if (asGuest() && !['join', 'newTrip'].includes(e.target.dataset.f)) return; FORM[e.target.dataset.f](Object.fromEntries(new FormData(e.target)), e.target.dataset, e.target); });
+document.addEventListener('input', e => {
+  const f = e.target.form; if (!f || asGuest()) return;
+  if (f.dataset.f === 'meals') mealTotal();
+  if (f.dataset.f === 'day' && /^a_/.test(e.target.name)) { saveDay(Object.fromEntries(new FormData(f)), f.dataset.v); $('#e_' + e.target.name.slice(2)).textContent = eachText(trip(), num(e.target.value)); }
+});
 document.addEventListener('input', e => { if (e.target.id === 'pa_' || e.target.id === 'pk_') rowsFromCounts(); });
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);
   if (el.name === 'onTrip') $('#ahead').hidden = el.value === '1';
   if (el.id === 'bg') $('#bnl').hidden = el.value !== '+';
+  if (el.form && el.form.dataset.f === 'day' && !asGuest()) {
+    if (el.value === '+') { const i = document.createElement('input'); i.name = el.name; i.placeholder = 'Restaurant name'; i.maxLength = 60; i.setAttribute('aria-label', el.getAttribute('aria-label')); el.replaceWith(i); i.focus(); return; }
+    saveDay(Object.fromEntries(new FormData(el.form)), el.form.dataset.v);
+    if (/^(type|park|[pr]_.)$/.test(el.name)) setTimeout(again); return;   // these change what the form shows
+  }
+  if (el.name === 'style') { Object.entries(DINING[el.value][1]).forEach(([k, n]) => { $('#m' + k).value = n; }); mealTotal(); }
   if ($('#fw') && el.form && el.form.contains($('#fw'))) $('#fw').hidden = true;
   if (/^(start|end|board|leave)$/.test(el.name) && el.form.elements.start) followDates(el);
   if (el.name === 'where' && el.value === 'dcl') { const q = el.form.elements; $('#cruisedates').hidden = !el.checked; if (el.checked && !q.board.value) { q.board.value = q.start.value; q.leave.value = q.end.value; } }
