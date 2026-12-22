@@ -72,26 +72,19 @@ function cruiseDays(o, start, days) {
   if (bad) { $('#fw').textContent = bad; $('#fw').hidden = false; return null; }
   return [i, j];
 }
-// Keeps the other dates near the one just picked, so nobody scrolls back through the calendar.
-// iPhones report every date the picker passes over, so this follows along until the other date is set by hand.
+// Fills in dates you haven't picked, so nobody scrolls back through the calendar. A date you picked never moves.
+// iPhones report every date the wheel passes over, so each value is worked out from the starting point (base), not from the last one.
 function followDates(el) {
-  const f = el.form, q = n => f.elements[n], hand = f.hand = f.hand || {}, was = f.start0 || q('start').defaultValue; if (!el.value) return;
-  if (el.name === 'end') {   // a sailing that ran to the end of the trip still does
-    const old = f.end0 || q('end').defaultValue; f.end0 = el.value;
-    if (q('leave').defaultValue && !hand.leave && (q('leave').value === old || q('leave').value > el.value)) { q('leave').value = el.value; if (!hand.board && q('board').value >= el.value && q('start').value < el.value) q('board').value = q('start').value; }
-  }
-  if (el.name !== 'start') { hand[el.name] = true; }
-  else {
-    const by = was ? dayDiff(el.value, was) : 0; f.start0 = el.value;
-    if (!hand.end) q('end').value = was && q('end').value ? addDays(q('end').value, by) : el.value;
-    if (was) ['board', 'leave'].forEach(n => { if (hand[n] && q(n).value) q(n).value = addDays(q(n).value, by); });
-    if (q('end').value < el.value) q('end').value = el.value;
-    f.end0 = q('end').value;
-    if (was && q('board').defaultValue && !hand.board) ['board', 'leave'].forEach(n => { q(n).value = addDays(q(n).value, by); });
-    q('end').min = el.value;
-  }
-  if (!q('board').defaultValue) { if (!hand.board) q('board').value = q('start').value; if (!hand.leave) q('leave').value = hand.board && q('end').value < q('board').value ? q('board').value : q('end').value; }
-  else if (el.name === 'board' && !hand.leave && q('leave').value <= el.value) q('leave').value = el.value;
+  if (!el.value) return;
+  const f = el.form, q = n => f.elements[n], all = ['start', 'end', 'board', 'leave'], saved = !!q('start').defaultValue;
+  const base = f.base = f.base || Object.fromEntries(all.map(n => [n, q(n).defaultValue])), hand = f.hand = f.hand || {};
+  hand[el.name] = true; if (el.name !== 'start') { base[el.name] = el.value; if (el.name === 'end') base.start = q('start').value; }
+  const start = q('start').value; if (!start) return;
+  if (!hand.end) q('end').value = !saved ? start : base.end >= start ? base.end : addDays(base.end, dayDiff(start, base.start));
+  const end = q('end').value, moved = saved && base.board && base.leave < start ? dayDiff(start, base.start) : 0;   // the whole trip went past the cruise
+  if (!hand.board) q('board').value = !base.board ? start : addDays(base.board, moved);
+  if (!hand.leave) { const l = !base.leave ? end : addDays(base.leave, moved); q('leave').value = end && l > end ? end : l; }
+  q('end').min = start;
 }
 // Parks plus a cruise that fills every day is nearly always a missed date, so ask once.
 function noParkDays(form, ks, cr, n) {
@@ -151,9 +144,20 @@ const FORM = {
   },
   newTrip: (o, b, form) => { const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const cr = ks.includes('dcl') ? cruiseDays(o, o.start, n) : [-1, -1]; if (!cr || noParkDays(form, ks, cr, n)) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: kindFrom(ks), start: o.start }); setPeople(t, readPeople()); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (resorts(t).length) setPart(t, 'parks', true); if (ks.includes('dcl')) { setPart(t, 'cruise', true); setCruise(t, ...cr); } S.trips.push(t); S.cur = t.id; }); go('plan'); },
   editTrip: (o, b, form) => {
-    const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const who = readPeople(), undated = trip().parts.cruise && !cruiseSpan(trip()) && !o.board && !o.leave, cr = !$('#cruisedates').hidden && !undated ? cruiseDays(o, o.start, n) : [-1, -1]; const sp = cruiseSpan(trip()), known = sp && sp[0] === 0 && sp[1] === trip().days.length - 1; if (!cr || (!known && noParkDays(form, ks, cr, n))) return; const t = trip(), cut = t.days.slice(n), full = cut.filter(d => dayAll(t, d).length || dayExps(t, d).length);
-    if (full.length && !form.dataset.sure) { form.dataset.sure = 1; $('#fw').textContent = `This drops the last ${plural(cut.length, 'day')}, including anything planned or logged there. Tap Save again to go ahead.`; $('#fw').hidden = false; return; }
-    change('Trip saved', t => { moveTo(t, ks); t.name = o.name.trim() || t.name; t.start = o.start; setPeople(t, who); const gone = t.days.splice(n).map(d => d.id); while (t.days.length < n) t.days.push(mkDay('Day ' + (t.days.length + 1))); t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; }); if (t.parts.cruise && !undated) setCruise(t, ...cr); }); look = null; draw(); close_();
+    const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const who = readPeople(), undated = trip().parts.cruise && !cruiseSpan(trip()) && !o.board && !o.leave, cr = !$('#cruisedates').hidden && !undated ? cruiseDays(o, o.start, n) : [-1, -1]; const sp = cruiseSpan(trip()), known = sp && sp[0] === 0 && sp[1] === trip().days.length - 1; if (!cr || (!known && noParkDays(form, ks, cr, n))) return; const t = trip();
+    // Plans keep their dates when days are added or dropped at either end. If both ends move together, or the new dates don't touch the old ones, the plans move too.
+    const by = dayDiff(o.start, t.start), together = by === dayDiff(o.end, endOf(t)) || o.start > endOf(t) || o.end < t.start, front = together ? 0 : by;
+    const cut = t.days.filter((d, i) => i < front || i >= front + n), full = cut.some(d => dayAll(t, d).length || dayExps(t, d).length);
+    if (full && !form.dataset.sure) { form.dataset.sure = 1; $('#fw').textContent = `This drops ${plural(cut.length, 'day')} from the trip, including anything planned or logged there. Tap Save again to go ahead.`; $('#fw').hidden = false; return; }
+    change('Trip saved', t => {
+      moveTo(t, ks); t.name = o.name.trim() || t.name; t.start = o.start; setPeople(t, who);
+      const gone = cut.map(d => d.id); t.days = t.days.filter(d => !gone.includes(d.id));
+      for (let k = 0; k < -front; k++) { const d = mkDay('Day 1'); d.n = (t.days[0] && t.days[0].n || Date.now()) - 1; t.days.unshift(d); }   // n keeps days in order on other phones
+      while (t.days.length < n) t.days.push(mkDay('Day 1'));
+      t.days.forEach((d, i) => { if (/^Day \d+$/.test(d.title)) d.title = 'Day ' + (i + 1); });
+      t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; });
+      if (t.parts.cruise && !undated) setCruise(t, ...cr);
+    }); look = null; draw(); close_();
   },
   line: (o, b) => { change('Added', t => { const xs = b.v === 'pack' ? o.x.split(',').map(s => s.trim()).filter(Boolean) : [o.x.trim()]; xs.forEach(x => t.parts[b.v].push(mkLine(x, { day: o.day || '', t: o.t || '', ok: !!o.ok, who: o.who || '' }))); }); again(); },
   item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind, budget: o.kind === 'meal' ? num(o.budget) : null })); }); again(); },
