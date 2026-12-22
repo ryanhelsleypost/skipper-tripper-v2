@@ -8,9 +8,9 @@ const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 const FIELDS_OF = {
   T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'rates', 'people', 'names', 'guest', 'board', 'leave'],
   P: ['on'],                                                                    // part of the trip switched on
-  D: ['title', 'type', 'skip', 'park', 'hours', 'checked', 'n'],
-  I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'n'],
-  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'n'],                       // a flight, hotel, packing... line
+  D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'park', 'hours', 'checked', 'n'],
+  I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
+  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'n'],                  // a flight, hotel, packing... line
   C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'n'],
   E: ['day', 'cost', 'amt', 'note', 'item', 'n'],
   G: ['name', 'who', 'n'], F: ['group', 'x', 'qty', 'done', 'n'],
@@ -163,9 +163,9 @@ function stopSharing() { SY = { code: '', shadow: {}, dirty: {}, clock: SY.clock
 // Everything a guest may see. No costs, expenses, budgets or cruise rates ever go in here.
 function guestView(t) {
   const u = (type, id, f) => ((SY.shadow[`${t.id}~${type}~${id}/${f}`] || [])[1]) || 0, parts = {};
-  Object.keys(t.parts).forEach(k => { parts[k] = t.parts[k].map(x => ({ id: x.id, x: x.x, ok: x.ok, day: x.day, t: x.t, done: x.done, who: x.who, n: x.n, u: u('L', x.id, 'ok') })); });
+  Object.keys(t.parts).forEach(k => { parts[k] = t.parts[k].map(x => ({ id: x.id, x: x.x, ok: x.ok, day: x.day, t: x.t, done: x.done, who: x.who, f: x.f ? { ...x.f, conf: '', seat: '' } : null, n: x.n, u: u('L', x.id, 'ok') })); });
   return { id: t.id, name: t.name, kind: t.kind, start: t.start, adults: t.adults, kids: t.kids, names: t.names, parts,
-    days: t.days.map(d => ({ id: d.id, title: d.title, park: d.park, hours: d.hours, checked: d.checked, n: d.n, items: d.items.map(({ id, t, x, kind, done, meal, ll, res, n }) => ({ id, t, x, kind, done, meal, ll, res, n })) })),
+    days: t.days.map(d => ({ id: d.id, title: d.title, park: d.park, hours: d.hours, checked: d.checked, hops: d.hops, n: d.n, items: d.items.map(({ id, t, x, kind, done, meal, ll, res, n }) => ({ id, t, x, kind, done, meal, ll, res, n })) })),
     fish: { groups: t.fish.groups.map(g => ({ id: g.id, name: g.name, who: g.who, n: g.n, gifts: g.gifts })), cabins: t.fish.cabins.map(c => ({ ...c, u: u('B', c.id, 'done') })) } };
 }
 function publishSoon() { clearTimeout(viewTimer); viewTimer = setTimeout(publish, 400); }

@@ -15,7 +15,11 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Money screen** shows Budgeted, Actual and Diff.
 - **Inputs are iPhone-style selectors by default.** Plus and minus for numbers, wheels for dates and times, switches for on or off, lists for choices. Typing is only for names, notes and exact prices.
 - **Every day has a kind:** travel, park, water park, off, cruise or miscellaneous. Its title follows until you name it.
-- **Usual meal amounts** are set per person, per trip, and carry to the next trip. They fill in each day times the headcount. A meal changed or cleared on its day is left alone. Food on the ship is skipped.
+- **Usual meal amounts** are for the whole group, per trip, and carry to the next trip. They fill in every day except cruise days. A meal changed or cleared on its day is left alone.
+- **Prices are for the whole group**, Lightning Lane and excursions included. Only the crew tip and drink rates are per person.
+- **Each kind of day shows only what it needs.** Travel: flights and transfers. Park: hours, Lightning Lane, meals. Water park: hours and meals. Cruise: what's happening, plus excursions, no meals.
+- **Several parks in a day** are `hops` on the day. Travel, embarkation and disembarkation days can take parks too.
+- **Park hours start as the usual ones for that month** (2026, in `js/places.js`), shown as "Usually", until someone enters or confirms real ones.
 - **Run of show** puts travel, park hours, rides, meals, plans and expenses on one timeline.
 
 - **Fish Extender only with a cruise.** It has two views: Deliver (one list in ship order) and Gifts (what to get ready, per group). Pasting a sheet again updates rooms instead of adding them twice.

@@ -5,10 +5,15 @@ let armed = '';
 // First tap warns, second tap does it.
 const twice = (b, el, warning, fn) => { const k = b.a + b.v; if (armed === k) { armed = ''; fn(); } else { armed = k; el.textContent = warning; el.classList.add('warn'); } };
 
+// Sheets opened from a day or a list go back to it when they're done.
+let behind = null;
+const from = () => { behind = sheet && ['day', 'part'].includes(sheet[0]) ? [...sheet] : null; };
+const finish = () => { const b = behind; behind = null; if (b) open_(...b); else close_(); };
+
 const ACT = {
-  tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; dayBehind = b.v === 'meals' && sheet && sheet[0] === 'day' ? sheet[1] : ''; open_(b.v); },
-  part: b => open_('part', b.v), day: b => open_('day', b.v), edit: b => open_('edit', b.v), endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
-  cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && c.calc === 'meals' ? 'meals' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
+  tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; from(); open_(b.v); },
+  part: b => open_('part', b.v), day: b => { behind = null; open_('day', b.v); }, edit: b => { from(); open_('edit', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
+  cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && isLane(c) && laneBudget(trip()) != null ? 'lanes' : c && isExc(c) && excBudget(trip()) != null ? 'excs' : c && c.calc === 'meals' ? 'meals' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
   look: b => { look = +b.v; if (S.tab !== 'today') S.tab = 'today'; draw(); }, filter: b => { filter = b.v; draw(); }, moneyView: b => { moneyView = b.v; draw(); },
   jump: () => $('#day' + liveDay(trip())).scrollIntoView({ behavior: calm() }),
   pickTrip: b => { S.cur = b.v; $('#toast').hidden = true; fishGroup = ''; go(liveDay(trip()) >= 0 ? 'today' : 'plan'); },
@@ -16,7 +21,9 @@ const ACT = {
   update: () => location.reload(),
   sample: () => { change('Sample trip added', () => { const t = sampleTrip(); S.trips.push(t); S.cur = t.id; }); go('show'); },
 
-  hoursOk: b => { change('Hours marked as checked today', t => { t.days.find(d => d.id === b.v).checked = today_(); }); again(); },
+  hoursOk: b => { change('Hours marked as checked today', t => { const d = t.days.find(d => d.id === b.v); [d, ...d.hops].forEach(p => { if (p.hours) p.checked = today_(); }); }); again(); },
+  addHop: () => { const id = sheet[1]; change('', t => { const d = t.days.find(d => d.id === id), rest = parkList(t).filter(p => !parksOf(d).includes(p)); retitle(t, () => { d.hops = [...d.hops, { park: rest[0] || '', t: '14:00', hours: '', checked: '' }]; }); }); again(); },
+  delHop: b => { const id = sheet[1]; change('', t => { const d = t.days.find(d => d.id === id); retitle(t, () => { d.hops = d.hops.filter((_, n) => n !== +b.v); }); if (typeOf(t, d) !== 'park' && !parksOf(d).length) { d.pass = ''; d.passEach = null; } }); again(); },
   step: (b, el) => {
     const i = document.getElementById(b.v), by = +el.dataset.by, min = +i.dataset.min, max = +i.dataset.max, was = num(i.value);
     // Steps land on round numbers: from $22, plus goes to $25.
@@ -39,7 +46,7 @@ const ACT = {
 
   done: b => { change('', t => { const x = find(t, b.v); x.done = !x.done; }); again(); },
   lineOk: b => { if (asGuest()) return guestTick(b.v, !find(trip(), b.v).ok); change('', t => { const x = find(t, b.v); x.ok = !x.ok; }); again(); },
-  delItem: b => { change('Removed', t => { t.days.forEach(d => { d.items = d.items.filter(x => x.id !== b.v); }); Object.keys(t.parts).forEach(k => { t.parts[k] = t.parts[k].filter(x => x.id !== b.v); }); t.exps.forEach(e => { if (e.item === b.v) { e.item = ''; e.note = e.note || 'Meal'; } }); }); close_(); },
+  delItem: b => { change('Removed', t => { t.days.forEach(d => { d.items = d.items.filter(x => x.id !== b.v); }); Object.keys(t.parts).forEach(k => { t.parts[k] = t.parts[k].filter(x => x.id !== b.v); }); t.exps.forEach(e => { if (e.item === b.v) { e.item = ''; e.note = e.note || 'Meal'; } }); }); finish(); },
   delCost: b => { const t = trip(), n = t.exps.filter(e => e.cost === b.v).length; if (n) { toast(`${plural(n, 'expense')} count${n === 1 ? 's' : ''} against this. Move or remove ${n === 1 ? 'it' : 'them'} first.`); return; } change('Cost removed', t => { t.costs = t.costs.filter(c => c.id !== b.v); }); close_(); },
   delExp: b => { change('Expense removed', t => { t.exps = t.exps.filter(e => e.id !== b.v); }); close_(); },
   delTrip: (b, el) => twice(b, el, 'Tap again to delete the whole trip', () => { change('Trip deleted', t => { S.trips = S.trips.filter(x => x !== t); S.cur = (S.trips[0] || {}).id || ''; S.tab = 'plan'; }); close_(); }),
@@ -120,7 +127,7 @@ function moveTo(t, ks) {
   if (cruise !== was.includes('dcl')) setPart(t, 'cruise', cruise);
   if (!resorts(t).length) { if (t.parts.parks) setPart(t, 'parks', false); } else if (!was.some(k => PARKS[k])) setPart(t, 'parks', true);
   const ok = [...parkList(t), ...(resorts(t).includes('wdw') ? WATER : [])], known = [...Object.values(PARKS).flat(), ...WATER];
-  retitle(t, () => t.days.forEach(d => { if (known.includes(d.park) && !ok.includes(d.park)) { d.park = d.hours = d.checked = ''; if (d.type === 'park' || d.type === 'water') d.type = ''; } }));
+  retitle(t, () => t.days.forEach(d => { if (known.includes(d.park) && !ok.includes(d.park)) { clearPark(d); if (d.type === 'park' || d.type === 'water') d.type = ''; } d.hops = d.hops.filter(h => !known.includes(h.park) || ok.includes(h.park)); }));
   if (t.kind === 'other' && t.parts.fish) setPart(t, 'fish', false);
 }
 // Turns the picked button ("i:<meal>", "c:<cost>", "food", "other") into what the expense counts against.
@@ -136,12 +143,27 @@ function saveDay(o, id) {
   change('', t => {
     const d = t.days.find(d => d.id === id), was = typeOf(t, d);
     retitle(t, () => {
-      if (o.type !== was) { d.type = o.type; if (!['park', 'water'].includes(o.type) || (o.type === 'water') !== (was === 'water')) d.park = d.hours = d.checked = ''; }
+      if (o.type !== was) { d.type = o.type; if (!(canAddPark(t, d) && !d.park)) clearPark(d); if (o.type !== 'cruise') d.ship = ''; }
+      else if ('ship' in o && o.ship !== shipDay(t, d)) { d.ship = o.ship; if (!canAddPark(t, d)) d.hops = []; }
       else if ('park' in o && o.park.trim() !== d.park) { d.park = o.park.trim(); d.hours = d.checked = ''; }
       else if ('opens' in o && [o.opens, o.closes].join() !== hourPair(d.hours).join()) { d.hours = hourText(o.opens, o.closes); d.checked = d.hours ? today_() : ''; }
+      d.hops.forEach((p, n) => {
+        if (!('h_park' + n in o)) return; const park = o['h_park' + n].trim(), pair = [o['h_o' + n] || '', o['h_c' + n] || '']; p.t = o['h_t' + n] || '';
+        if (park !== p.park) { p.park = park; p.hours = p.checked = ''; } else if (pair.join() !== hourPair(p.hours).join()) { p.hours = hourText(...pair); p.checked = p.hours ? today_() : ''; }
+      });
     });
+    if (typeOf(t, d) !== 'park' && !parksOf(d).some(p => LANES[p])) { d.pass = ''; d.passEach = null; }
+    else if ('pass' in o) { if (o.pass !== d.pass) d.passEach = null; else if ('lane' in o) d.passEach = num(o.lane); d.pass = o.pass; }
     d.title = o.title.trim() || autoTitle(t, d);
-    Object.entries(MEALS).forEach(([k, m]) => {
+    for (let n = 0; 'x_id' + n in o; n++) {   // excursions
+      const id = o['x_id' + n], name = o['x_n' + n].trim(), fee = num(o['x_f' + n]); let x = d.items.find(x => x.id === id);
+      if (!name) { if (x) d.items = d.items.filter(y => y !== x); continue; }
+      if (!x) d.items.push(x = mkItem('', name, { id, kind: 'exc' }));
+      Object.assign(x, { x: name, t: o['x_t' + n] || '', fee });
+      if (fee != null && !t.costs.some(isExc)) t.costs.push(mkCost('Excursions'));
+    }
+    if (typeOf(t, d) !== was) applyRates(t);
+    if ('a_b' in o && showsMeals(t, d)) Object.entries(MEALS).forEach(([k, m]) => {
       const amt = num(o['a_' + k]), place = (o['p_' + k] || '').trim(); let x = d.items.find(x => x.meal === k);
       if (amt == null && !place) { if (x && !wasLogged(t, x.id)) { d.items = d.items.filter(y => y !== x); if (!d.skip.includes(k)) d.skip = [...d.skip, k]; return; } if (!x) return; }
       if (!x) { d.items.push(x = mkItem(m[1], m[0], { kind: 'meal', meal: k })); d.skip = d.skip.filter(y => y !== k); }
@@ -152,8 +174,7 @@ function saveDay(o, id) {
     });
   });
 }
-function mealTotal() { const f = $('#mtot').closest('form'), a = sum(Object.keys(MEALS), k => num(f.elements[k].value)), n = people(trip()); $('#mtot').textContent = a ? `${$c(a)} each, ${$c(a * n)} a day for ${n}` : 'Nothing set yet'; }
-let dayBehind = '';   // the day to go back to after changing the usual amounts
+function mealTotal() { const f = $('#mtot').closest('form'), a = sum(Object.keys(MEALS), k => num(f.elements[k].value)); $('#mtot').textContent = a ? $c(a) + ' a day for the group' : 'Nothing set yet'; }
 const FORM = {
   join: async (o, b, form) => {
     const c = readCode(o.code), warn = m => { $('#jw').textContent = m; $('#jw').hidden = false; }, btn = form.querySelector('.go');
@@ -182,18 +203,27 @@ const FORM = {
       t.days.forEach(d => { if (isAuto(d)) d.title = autoTitle(t, d); });
       t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; });
       if (t.parts.cruise && !undated) setCruise(t, ...cr);
-      applyRates(t);
+      applyRates(t); fillHours(t);
     }); look = null; draw(); close_();
   },
   line: (o, b) => { change('Added', t => { const xs = b.v === 'pack' ? o.x.split(',').map(s => s.trim()).filter(Boolean) : [o.x.trim()]; xs.forEach(x => t.parts[b.v].push(mkLine(x, { day: o.day || '', t: o.t || '', ok: !!o.ok, who: o.who || '' }))); }); again(); },
   item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind || '' })); }); again(); },
   day: (o, b, form) => { saveDay(o, b.v); close_(); },
+  flight: (o, b, form) => {
+    const f = { airline: o.airline.trim(), num: o.num.trim(), from: o.from.trim().toUpperCase(), to: o.to.trim().toUpperCase(), arr: o.arr, seat: o.seat.trim(), conf: o.conf.trim(), next: !!o.next, on: new FormData(form).getAll('on') };
+    if (!f.airline && !f.num && !f.from && !f.to) { toast('Add an airline, a flight number or the airports.'); return; }
+    change('Flight saved', t => {
+      if (!t.parts.flight) setPart(t, 'flight', true);
+      let x = b.v.startsWith('new') ? null : find(t, b.v); if (!x) t.parts.flight.push(x = mkLine(''));
+      Object.assign(x, { f, x: flightTitle(f), day: o.day, t: o.t, ok: !!o.ok });
+    }); finish();
+  },
   edit: (o, b) => {
     change('Saved', t => {
-      const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)); x.x = o.x.trim(); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll;
+      const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)); x.x = o.x.trim(); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll; if ('fee' in o) x.fee = num(o.fee);
       if (!from) { x.ok = !!o.ok; if ('who' in o) x.who = o.who; if ('day' in o) x.day = o.day; }
       else if (o.day && o.day !== from.id) { from.items = from.items.filter(y => y !== x); t.days.find(d => d.id === o.day).items.push(x); t.exps.forEach(e => { if (e.item === x.id) e.day = o.day; }); }
-    }); close_();
+    }); finish();
   },
   expense: (o, b) => {
     const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; }
@@ -203,7 +233,7 @@ const FORM = {
   },
   exp: (o, b) => { const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; } change('Expense saved', t => Object.assign(t.exps.find(e => e.id === b.v), { amt, note: o.note.trim() }, target(t, o.what))); close_(); },
   cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); c.plan = num(o.plan); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && c.plan != null; }); close_(); },
-  meals: o => { change('Meal amounts saved', t => { t.rates = Object.fromEntries(Object.keys(MEALS).map(k => [k, num(o[k]) || null])); if (!dailyRate(t)) t.rates = null; applyRates(t, !!o.reset); if (!t.rates) t.days.forEach(d => { d.items = d.items.filter(x => !(x.auto && x.x === MEALS[x.meal][0] && !wasLogged(t, x.id))); }); }); if (dayBehind) { const d = dayBehind; dayBehind = ''; open_('day', d); } else close_(); },
+  meals: o => { change('Meal amounts saved', t => { t.rates = { ...Object.fromEntries(Object.keys(MEALS).map(k => [k, num(o[k]) || null])), group: true }; if (!dailyRate(t)) t.rates = null; applyRates(t, !!o.reset); if (!t.rates) t.days.forEach(d => { d.items = d.items.filter(x => !(x.auto && x.x === MEALS[x.meal][0] && !wasLogged(t, x.id))); }); }); finish(); },
   cruiseCosts: o => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
   group: (o, b) => { change('Saved', t => { const g = t.fish.groups.find(g => g.id === b.v); g.name = o.name.trim(); if ('who' in o) g.who = o.who; }); close_(); },
@@ -241,19 +271,22 @@ document.addEventListener('submit', e => { e.preventDefault(); if (asGuest() && 
 document.addEventListener('input', e => {
   const f = e.target.form; if (!f || asGuest()) return;
   if (f.dataset.f === 'meals') mealTotal();
-  if (f.dataset.f === 'day' && /^a_/.test(e.target.name)) { saveDay(Object.fromEntries(new FormData(f)), f.dataset.v); $('#e_' + e.target.name.slice(2)).textContent = eachText(trip(), num(e.target.value)); }
+  if (f.dataset.f === 'day' && /^(a_|x_f|lane$)/.test(e.target.name)) saveDay(Object.fromEntries(new FormData(f)), f.dataset.v);
 });
 document.addEventListener('input', e => { if (e.target.id === 'pa_' || e.target.id === 'pk_') rowsFromCounts(); });
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);
   if (el.name === 'onTrip') $('#ahead').hidden = el.value === '1';
   if (el.id === 'bg') $('#bnl').hidden = el.value !== '+';
-  if (el.form && el.form.dataset.f === 'day' && !asGuest()) {
-    if (el.value === '+') { const i = document.createElement('input'); i.name = el.name; i.placeholder = 'Restaurant name'; i.maxLength = 60; i.setAttribute('aria-label', el.getAttribute('aria-label')); el.replaceWith(i); i.focus(); return; }
-    saveDay(Object.fromEntries(new FormData(el.form)), el.form.dataset.v);
-    if (/^(type|park|[pr]_.)$/.test(el.name)) setTimeout(again); return;   // these change what the form shows
+  if (el.value === '+' && el.tagName === 'SELECT') {   // "Type it": swap the menu for a text box
+    const i = document.createElement('input'); i.name = el.name; i.id = el.id; i.placeholder = el.dataset.ph || 'Restaurant name'; i.maxLength = el.dataset.ph === 'Airport code' ? 3 : 60; i.autocomplete = 'off'; i.setAttribute('aria-label', el.getAttribute('aria-label') || i.placeholder); el.replaceWith(i); i.focus(); return;
   }
-  if (el.name === 'style') { Object.entries(DINING[el.value][1]).forEach(([k, n]) => { $('#m' + k).value = n; }); mealTotal(); }
+  if (el.form && el.form.dataset.f === 'day' && !asGuest()) {
+    if (el.name === 'ride') { const x = el.value.trim(); if (x) { change('', t => t.days.find(d => d.id === el.form.dataset.v).items.push(mkItem('', x, { kind: 'll' }))); setTimeout(again); } return; }
+    saveDay(Object.fromEntries(new FormData(el.form)), el.form.dataset.v);
+    if (/^(type|ship|park|pass|[pr]_.|h_park\d)$/.test(el.name)) setTimeout(again); return;   // these change what the form shows
+  }
+  if (el.name === 'style') { Object.entries(DINING[el.value][1]).forEach(([k, n]) => { $('#m' + k).value = n * people(trip()); }); mealTotal(); }
   if ($('#fw') && el.form && el.form.contains($('#fw'))) $('#fw').hidden = true;
   if (/^(start|end|board|leave)$/.test(el.name) && el.form.elements.start) followDates(el);
   if (el.name === 'where' && el.value === 'dcl') { const q = el.form.elements; $('#cruisedates').hidden = !el.checked; if (el.checked && !q.board.value) { q.board.value = q.start.value; q.leave.value = q.end.value; } }
@@ -263,6 +296,7 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TAB
 addEventListener('storage', e => { if (e.key === KEY && e.newValue) { S = load(); lastKeys = keysOf(flatten(S.trips)); prev = null; close_(); draw(); } });   // another tab saved
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (drawnOn !== today_()) draw(); checkVersion(); } });
 
+const sampleFlight = (from, to, arr, o) => { const f = { airline: 'Sample Air', num: '123', from, to, arr, seat: '12A, 12B, 12C', conf: '', next: false, on: [] }; return mkLine(flightTitle(f), { ...o, f }); };
 function sampleTrip() {
   const T = today_(), t = mkTrip({ name: 'Sample: parks and a cruise', kind: 'wdw', start: addDays(T, -2), adults: 2, kids: 1, nights: 3, sample: true, people: [{ id: 'dad', name: 'Dad', kid: false }, { id: 'mom', name: 'Mom', kid: false }, { id: 'kid', name: 'Kid', kid: true }], names: ['Dad', 'Mom', 'Kid'] });
   t.days = ['Fly to Orlando', 'Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Board the ship', 'Day at sea', 'Island day', 'Fly home'].map(mkDay);
@@ -270,7 +304,7 @@ function sampleTrip() {
   const D = t.days, meal = (d, m, x, budget, done) => { const i = mkItem(MEALS[m][1], x, { kind: 'meal', meal: m, budget, done: !!done }); D[d].items.push(i); return i; };
   const cost = (n, o) => Object.assign(t.costs.find(c => c.name === n), o), spend = (d, n, amt, note, i) => t.exps.push({ id: newId(), day: D[d].id, cost: t.costs.find(c => c.name === n).id, amt, note, item: i ? i.id : '' });
   [[1, '9 AM to 10 PM', -3], [2, '9 AM to 9 PM', 0], [3, '', 0]].forEach(([i, h, a]) => { D[i].park = D[i].title; D[i].hours = h; D[i].checked = h ? addDays(T, a) : ''; });
-  t.parts.flight.push(mkLine('Flight, LAX to Orlando', { ok: true, day: D[0].id, t: '07:15', done: true }), mkLine('Flight, Orlando to LAX', { ok: true, day: D[7].id, t: '17:40' }));
+  t.parts.flight.push(sampleFlight('LAX', 'MCO', '15:05', { ok: true, day: D[0].id, t: '07:15', done: true }), sampleFlight('MCO', 'LAX', '20:20', { ok: true, day: D[7].id, t: '17:40' }));
   t.parts.hotel.push(mkLine('Check in at the resort', { ok: true, day: D[0].id, t: '16:30', done: true }), mkLine('Check out', { ok: true, day: D[4].id, t: '09:30' }));
   t.parts.cruise.push(mkLine('Port arrival time', { day: D[4].id, t: '11:30' }));
   t.parts.pack.push(mkLine('Ponchos', { ok: true }), mkLine('Swimsuits'), mkLine('Lanyards', { ok: true }));
@@ -293,6 +327,7 @@ async function checkVersion() {
 S = load(); lastKeys = keysOf(flatten(S.trips));
 if (!trip() || trip().id !== S.cur) S.cur = (trip() || {}).id || '';
 if (TABS.includes(location.hash.slice(1))) S.tab = location.hash.slice(1); else if (trip() && liveDay(trip()) >= 0) S.tab = 'today';
+S.trips.filter(mine).forEach(t => { if (endOf(t) >= today_()) { retitle(t, () => {}); applyRates(t); } });   // usual hours and meals for trips made before they existed
 draw(); connect();
 if (/^#join-/i.test(location.hash)) { joinWith = decodeURIComponent(location.hash.slice(6)); history.replaceState(null, '', location.pathname); open_('join'); }
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
