@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-2';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Blue Rubber Ducky';
+const VERSION = '2026-12-22-3';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Green Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -31,6 +31,13 @@ const balance = (budget, spent, tag = 'span') => {
 
 const KINDS = { wdw: 'Walt Disney World', dlr: 'Disneyland', dcl: 'Disney Cruise', other: 'Somewhere else' };
 const PARKS = { wdw: ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'], dlr: ['Disneyland Park', 'California Adventure'] };
+// A trip can go to more than one place. kind holds the park resorts ('wdw', 'dlr' or 'wdw+dlr'), else 'dcl' or 'other';
+// a cruise alongside parks is simply the cruise part switched on.
+const resorts = t => t.kind.split('+').filter(k => PARKS[k]);
+const parkList = t => resorts(t).flatMap(k => PARKS[k]);
+const places = t => [...resorts(t), ...(t.kind === 'dcl' || (t.parts.cruise && t.kind !== 'other') ? ['dcl'] : []), ...(t.kind === 'other' ? ['other'] : [])];
+const placeNames = t => places(t).map(k => KINDS[k]).join(' and ');
+const kindFrom = ks => ks.filter(k => PARKS[k]).join('+') || (ks.includes('dcl') ? 'dcl' : 'other');
 const HOURS_PAGE = { wdw: 'https://disneyworld.disney.go.com/calendars/', dlr: 'https://disneyland.disney.go.com/calendars/' };
 
 // Optional parts of a trip. `costs` are the money lines a part brings with it (left blank).
@@ -44,7 +51,7 @@ const PARTS = {
   ride:   { name: 'Rides and transfers', ok: 'booked', hint: 'e.g. Uber to the hotel', costs: ['Rides'] },
   pack:   { name: 'Packing', ok: 'packed', hint: 'e.g. Ponchos, chargers, sunscreen', costs: [] },
 };
-const canUse = (t, k) => k === 'parks' ? !!PARKS[t.kind] : k === 'fish' ? !!t.parts.cruise && t.kind !== 'other' : true;
+const canUse = (t, k) => k === 'parks' ? !!resorts(t).length : k === 'fish' ? !!t.parts.cruise && t.kind !== 'other' : true;
 
 // Costs are the plan. These ones are set aside for the trip and expenses count against them; the rest are paid ahead.
 const ON_TRIP = ['Meals and snacks', 'Merch', 'Lightning Lane', 'Drinks', 'Rides', 'Other'];
@@ -119,7 +126,7 @@ function store() {   // trips and sync state are written together, so one can ne
 }
 function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops anything that isn't the right type
   const str = v => typeof v === 'string' ? v : '', time = v => /^\d\d:\d\d$/.test(v) ? v : '', arr = v => Array.isArray(v) ? v : [], id_ = v => str(v).replace(/[^\w-]/g, '_').slice(0, 40), n = (v, d) => Number.isFinite(v) ? v : d;
-  const out = mkTrip({ id: id_(t.id) || newId(), name: str(t.name) || 'Trip', kind: KINDS[t.kind] ? t.kind : 'other', start: /^\d{4}-\d\d-\d\d$/.test(t.start) ? t.start : today_(), adults: n(t.adults, 1), kids: n(t.kids, 0), nights: n(t.nights, null), tip: n(t.tip, 16), drink: n(t.drink, 40), names: arr(t.names).map(str).filter(Boolean).slice(0, 30), guest: /^[A-Z2-9]{16}$/.test(t.guest) ? t.guest : '' });
+  const out = mkTrip({ id: id_(t.id) || newId(), name: str(t.name) || 'Trip', kind: KINDS[t.kind] || t.kind === 'wdw+dlr' ? t.kind : 'other', start: /^\d{4}-\d\d-\d\d$/.test(t.start) ? t.start : today_(), adults: n(t.adults, 1), kids: n(t.kids, 0), nights: n(t.nights, null), tip: n(t.tip, 16), drink: n(t.drink, 40), names: arr(t.names).map(str).filter(Boolean).slice(0, 30), guest: /^[A-Z2-9]{16}$/.test(t.guest) ? t.guest : '' });
   if (t.sample) out.sample = true;
   if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }
   out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',

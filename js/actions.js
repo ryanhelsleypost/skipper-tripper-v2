@@ -55,6 +55,16 @@ const ACT = {
 };
 
 const checkDates = (s, e) => { const n = s && e ? dayDiff(e, s) + 1 : 0; const bad = n < 1 ? 'The last day needs to be on or after the first.' : n > 60 ? 'Trips can be up to 60 days.' : ''; if (bad) { $('#fw').textContent = bad; $('#fw').hidden = false; return 0; } return n; };
+const whereTo = form => { const ks = new FormData(form).getAll('where'); if (ks.length) return ks; $('#fw').textContent = 'Pick at least one place.'; $('#fw').hidden = false; return null; };
+// Changes where a trip goes: only what was added or taken away is touched.
+function moveTo(t, ks) {
+  const was = places(t), kind = kindFrom(ks); if (was.join() === ks.join()) return;
+  const cruise = ks.includes('dcl'); t.kind = kind;
+  if (cruise !== was.includes('dcl')) setPart(t, 'cruise', cruise);
+  if (!resorts(t).length) { if (t.parts.parks) setPart(t, 'parks', false); } else if (!was.some(k => PARKS[k])) setPart(t, 'parks', true);
+  const ok = parkList(t); t.days.forEach(d => { if (d.park && !ok.includes(d.park)) d.park = d.hours = d.checked = ''; });
+  if (t.kind === 'other' && t.parts.fish) setPart(t, 'fish', false);
+}
 const count = (v, min) => Math.max(min, Math.min(30, parseInt(v) || 0));
 // Turns the picked button ("i:<meal>", "c:<cost>", "food", "other") into what the expense counts against.
 function target(t, what) {
@@ -77,11 +87,11 @@ const FORM = {
       joinWith = ''; startSharing(c.code); close_(); toast('Joined. Your trips are on their way.');
     } catch (e) { btn.textContent = 'Join'; warn(e.message === 'none' ? "Nothing is shared under that code. Check it, or ask for a new one." : "Couldn't connect. Check your signal and try again."); }
   },
-  newTrip: o => { const n = checkDates(o.start, o.end); if (!n) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: o.kind, start: o.start, adults: count(o.adults, 1), kids: count(o.kids, 0) }); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (PARKS[t.kind]) setPart(t, 'parks', true); if (t.kind === 'dcl') setPart(t, 'cruise', true); S.trips.push(t); S.cur = t.id; }); go('plan'); },
+  newTrip: (o, b, form) => { const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: kindFrom(ks), start: o.start, adults: count(o.adults, 1), kids: count(o.kids, 0) }); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (resorts(t).length) setPart(t, 'parks', true); if (ks.includes('dcl')) setPart(t, 'cruise', true); S.trips.push(t); S.cur = t.id; }); go('plan'); },
   editTrip: (o, b, form) => {
-    const n = checkDates(o.start, o.end); if (!n) return; const t = trip(), cut = t.days.slice(n), full = cut.filter(d => dayAll(t, d).length || dayExps(t, d).length);
+    const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const t = trip(), cut = t.days.slice(n), full = cut.filter(d => dayAll(t, d).length || dayExps(t, d).length);
     if (full.length && !form.dataset.sure) { form.dataset.sure = 1; $('#fw').textContent = `This drops the last ${plural(cut.length, 'day')}, including anything planned or logged there. Tap Save again to go ahead.`; $('#fw').hidden = false; return; }
-    change('Trip saved', t => { t.name = o.name.trim() || t.name; t.start = o.start; t.adults = count(o.adults, 1); t.kids = count(o.kids, 0); t.names = [...new Set(o.names.split(',').map(s => s.trim()).filter(Boolean))].slice(0, 30); const gone = t.days.splice(n).map(d => d.id); while (t.days.length < n) t.days.push(mkDay('Day ' + (t.days.length + 1))); t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; }); }); look = null; draw(); close_();
+    change('Trip saved', t => { moveTo(t, ks); t.name = o.name.trim() || t.name; t.start = o.start; t.adults = count(o.adults, 1); t.kids = count(o.kids, 0); t.names = [...new Set(o.names.split(',').map(s => s.trim()).filter(Boolean))].slice(0, 30); const gone = t.days.splice(n).map(d => d.id); while (t.days.length < n) t.days.push(mkDay('Day ' + (t.days.length + 1))); t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; }); }); look = null; draw(); close_();
   },
   line: (o, b) => { change('Added', t => { const xs = b.v === 'pack' ? o.x.split(',').map(s => s.trim()).filter(Boolean) : [o.x.trim()]; xs.forEach(x => t.parts[b.v].push(mkLine(x, { day: o.day || '', t: o.t || '', ok: !!o.ok, who: o.who || '' }))); }); again(); },
   item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind, budget: o.kind === 'meal' ? num(o.budget) : null })); }); again(); },
