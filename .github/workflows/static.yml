@@ -26,7 +26,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -38,6 +38,15 @@ jobs:
         with:
           # Upload entire repository
           path: '.'
+      # GitHub sometimes can't find the upload right away, so wait and try a second time.
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: first
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait before retrying
+        if: steps.first.outcome == 'failure'
+        run: sleep 20
+      - name: Deploy again
+        id: second
+        if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v5
