@@ -34,7 +34,9 @@ function draw() {
 // ── Plan ──
 function partNote(t, k) {
   if (k === 'fish') { const c = t.fish.cabins; return c.length ? `${c.filter(x => x.done).length} of ${c.length} delivered` : 'no cabins'; }
-  const l = t.parts[k]; return l.length ? `${l.filter(x => x.ok).length} of ${l.length}` : 'empty';
+  const l = t.parts[k];
+  if (k === 'cruise') return cruiseSpan(t) ? plural(t.nights, 'night') : 'set dates';
+  return l.length ? `${l.filter(x => x.ok).length} of ${l.length}` : 'add details';
 }
 function hoursNote(d) {
   if (!d.hours) return '<span class="warn">Park hours not checked yet</span>';
@@ -93,6 +95,7 @@ function stillOpen(t) {
     const l = t.parts[k]; if (!l || k === 'parks') return;
     if (k === 'fish') { const g = t.fish.groups.flatMap(g => g.gifts).filter(x => !x.done).length; if (!t.fish.cabins.length) out.push(['tab', 'fish', 'Fish Extender: no cabins yet']); else if (g) out.push(['tab', 'fish', `Fish Extender: ${plural(g, 'gift')} to get ready`]); return; }
     const u = l.filter(x => !x.ok).length;
+    if (!l.length && k === 'cruise' && cruiseSpan(t)) return;
     if (!l.length) out.push(['part', k, PARTS[k].name + ': nothing added yet']); else if (u) out.push(['part', k, `${PARTS[k].name}: ${u} not ${PARTS[k].ok}`]);
   });
   if (t.parts.cruise && !cruiseSpan(t)) out.push(['sheet', 'cruiseCosts', 'Cruise dates not set']);

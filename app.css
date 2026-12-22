@@ -176,3 +176,7 @@ dialog details .two,dialog details .g>label{background:none!important;border-rad
 dialog ul{background:var(--card);border-radius:12px;padding:0 14px}dialog ul:empty{display:none}dialog li:last-child{border-bottom:0}
 dialog .dim,dialog .warn{padding-inline:16px}dialog li .dim,dialog li .warn,dialog button .dim,dialog h3 .dim,dialog details .dim{padding-inline:0}
 .grp.sw>*{display:block;min-height:0;padding:0}.grp.sw>input{min-height:0;height:31px}.grp.sw>*::before{content:none!important}
+.prow{display:flex;align-items:center;gap:8px;min-height:52px;padding:3px 6px 3px 16px!important}
+dialog .prow>input{flex:1;border:0;background:none;padding:0;font-size:17px;min-height:44px}
+.ak{display:flex;flex:none;background:var(--fill);border-radius:9px;padding:2px}.ak button{min-height:36px;padding:0 11px;border-radius:7px;font-size:14px;font-weight:500}.ak button[aria-pressed=true]{background:light-dark(#fff,#636366);font-weight:600;box-shadow:0 1px 4px #0002}
+.px{flex:none;width:40px;padding:0;display:grid;place-items:center;color:var(--dim)}

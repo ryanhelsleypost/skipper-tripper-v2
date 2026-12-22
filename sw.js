@@ -1,6 +1,6 @@
 // Works offline: every app file is kept on the phone. Bump CACHE with VERSION in js/core.js.
 // The other apps here share one domain, so only ever touch caches that start with PREFIX.
-const PREFIX = 'skipper-v2-', CACHE = PREFIX + '2026-12-22-5';
+const PREFIX = 'skipper-v2-', CACHE = PREFIX + '2026-12-22-6';
 const FILES = ['./', 'app.css', 'js/core.js', 'js/views.js', 'js/fish.js', 'js/sheets.js', 'js/sync.js', 'js/actions.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

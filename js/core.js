@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-5';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Orange Rubber Ducky';
+const VERSION = '2026-12-22-6';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Pink Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -66,7 +66,7 @@ const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: 
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', ...o });
 const mkDay = title => ({ id: newId(), title, park: '', hours: '', checked: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Merch')], exps: [], fish: { groups: [], cabins: [] }, names: [], guest: '', board: '', leave: '', ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Merch')], exps: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -96,6 +96,8 @@ function setCruise(t, from, to) {
 }
 const cruiseSpan = t => { const i = t.days.findIndex(d => d.id === t.board), j = t.days.findIndex(d => d.id === t.leave); return i >= 0 && j > i ? [i, j] : null; };
 const atSea = (t, d) => { const s = cruiseSpan(t), i = t.days.indexOf(d); return !!s && i > s[0] && i < s[1]; };
+
+const namesOf = l => [...new Set(l.map(p => p.name.trim()).filter(Boolean))];
 
 // Lookups
 let S = null, sheet = null, prev = null, toastTimer;
@@ -147,6 +149,9 @@ function store() {   // trips and sync state are written together, so one can ne
 function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops anything that isn't the right type
   const str = v => typeof v === 'string' ? v : '', time = v => /^\d\d:\d\d$/.test(v) ? v : '', arr = v => Array.isArray(v) ? v : [], id_ = v => str(v).replace(/[^\w-]/g, '_').slice(0, 40), n = (v, d) => Number.isFinite(v) ? v : d;
   const out = mkTrip({ id: id_(t.id) || newId(), name: str(t.name) || 'Trip', kind: KINDS[t.kind] || t.kind === 'wdw+dlr' ? t.kind : 'other', start: /^\d{4}-\d\d-\d\d$/.test(t.start) ? t.start : today_(), adults: n(t.adults, 1), kids: n(t.kids, 0), nights: n(t.nights, null), tip: n(t.tip, 16), drink: n(t.drink, 40), names: arr(t.names).map(str).filter(Boolean).slice(0, 30), guest: /^[A-Z2-9]{16}$/.test(t.guest) ? t.guest : '' });
+  // people is the list; names is just the filled-in names from it, which packing, deliveries and guests use
+  out.people = arr(t.people).slice(0, 60).map((p, i) => ({ id: id_(p.id) || 'p' + i, name: str(p.name), kid: !!p.kid }));
+  if (out.people.length) out.names = namesOf(out.people);
   out.board = id_(t.board); out.leave = id_(t.leave);   // day ids, so they move with the trip
   if (t.sample) out.sample = true;
   if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }
