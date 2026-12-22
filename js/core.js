@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-1';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Yellow Rubber Ducky';
+const VERSION = '2026-12-22-2';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Blue Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -52,10 +52,10 @@ const CALC = { 'Meals and snacks': 'meals', 'Crew tips': 'tips', 'Drinks': 'drin
 const MEALS = { b: ['Breakfast', '08:00'], l: ['Lunch', '12:30'], d: ['Dinner', '18:00'], s: ['Snacks', ''] };
 
 const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: false, budget: null, meal: '', ll: '', ...o });
-const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, ...o });
+const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', ...o });
 const mkDay = title => ({ id: newId(), title, park: '', hours: '', checked: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Merch')], exps: [], fish: { groups: [], cabins: [] }, ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Merch')], exps: [], fish: { groups: [], cabins: [] }, names: [], guest: '', ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -111,22 +111,27 @@ function lastMeals(t) {
 
 // Saving
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  noteLocal(); return store();
+}
+function store() {   // trips and sync state are written together, so one can never be lost without the other
+  try { localStorage.setItem(KEY, JSON.stringify({ ...S, sync: SY })); return true; }
   catch (e) { toast("Couldn't save on this phone. Free up space, then try again."); return false; }
 }
 function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops anything that isn't the right type
-  const str = v => typeof v === 'string' ? v : '', time = v => /^\d\d:\d\d$/.test(v) ? v : '', arr = v => Array.isArray(v) ? v : [], n = (v, d) => Number.isFinite(v) ? v : d;
-  const out = mkTrip({ id: str(t.id) || newId(), name: str(t.name) || 'Trip', kind: KINDS[t.kind] ? t.kind : 'other', start: /^\d{4}-\d\d-\d\d$/.test(t.start) ? t.start : today_(), adults: n(t.adults, 1), kids: n(t.kids, 0), nights: n(t.nights, null), tip: n(t.tip, 16), drink: n(t.drink, 40) });
-  out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), id: str(d.id) || newId(), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',
-    items: arr(d.items).map(x => mkItem(time(x.t), str(x.x), { id: str(x.id) || newId(), kind: str(x.kind), done: !!x.done, budget: n(x.budget, null), meal: str(x.meal), ll: str(x.ll) })) }));
+  const str = v => typeof v === 'string' ? v : '', time = v => /^\d\d:\d\d$/.test(v) ? v : '', arr = v => Array.isArray(v) ? v : [], id_ = v => str(v).replace(/[^\w-]/g, '_').slice(0, 40), n = (v, d) => Number.isFinite(v) ? v : d;
+  const out = mkTrip({ id: id_(t.id) || newId(), name: str(t.name) || 'Trip', kind: KINDS[t.kind] ? t.kind : 'other', start: /^\d{4}-\d\d-\d\d$/.test(t.start) ? t.start : today_(), adults: n(t.adults, 1), kids: n(t.kids, 0), nights: n(t.nights, null), tip: n(t.tip, 16), drink: n(t.drink, 40), names: arr(t.names).map(str).filter(Boolean).slice(0, 30), guest: /^[A-Z2-9]{16}$/.test(t.guest) ? t.guest : '' });
+  if (t.sample) out.sample = true;
+  if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }
+  out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',
+    items: arr(d.items).map(x => mkItem(time(x.t), str(x.x), { n: n(x.n, 0), id: id_(x.id) || newId(), kind: str(x.kind), done: !!x.done, budget: n(x.budget, null), meal: str(x.meal), ll: str(x.ll) })) }));
   if (!out.days.length) out.days = [mkDay('Day 1')];
-  Object.keys(PARTS).forEach(k => { if (t.parts && t.parts[k]) out.parts[k] = arr(t.parts[k]).map(x => mkLine(str(x.x), { id: str(x.id) || newId(), ok: !!x.ok, day: str(x.day), t: time(x.t), done: !!x.done })); });
-  out.costs = arr(t.costs).map(c => mkCost(str(c.name), { id: str(c.id) || newId(), plan: n(c.plan, null), guess: !!c.guess, paid: !!c.paid, calc: str(c.calc), onTrip: !!c.onTrip }));
-  out.exps = arr(t.exps).map(e => ({ id: str(e.id) || newId(), day: str(e.day), cost: str(e.cost), amt: n(e.amt, 0), note: str(e.note), item: str(e.item) }));
+  Object.keys(PARTS).forEach(k => { if (t.parts && t.parts[k]) out.parts[k] = arr(t.parts[k]).map(x => mkLine(str(x.x), { n: n(x.n, 0), who: str(x.who), id: id_(x.id) || newId(), ok: !!x.ok, day: id_(x.day), t: time(x.t), done: !!x.done })); });
+  out.costs = arr(t.costs).map(c => mkCost(str(c.name), { n: n(c.n, 0), id: id_(c.id) || newId(), plan: n(c.plan, null), guess: !!c.guess, paid: !!c.paid, calc: str(c.calc), onTrip: !!c.onTrip }));
+  out.exps = arr(t.exps).map(e => ({ n: n(e.n, 0), id: id_(e.id) || newId(), day: id_(e.day), cost: id_(e.cost), amt: n(e.amt, 0), note: str(e.note), item: id_(e.item) }));
   const f = t.fish || {};
-  out.fish = { groups: arr(f.groups).map(g => ({ id: str(g.id) || newId(), name: str(g.name), gifts: arr(g.gifts).map(x => ({ id: str(x.id) || newId(), x: str(x.x), qty: n(x.qty, 1), done: !!x.done })) })),
-    cabins: arr(f.cabins).map(c => ({ ...mkCabin(str(c.group)), id: str(c.id) || newId(), room: str(c.room), spot: str(c.spot), family: str(c.family), celebrating: str(c.celebrating), notes: str(c.notes), done: !!c.done,
-      people: arr(c.people).map(p => ({ ...mkGuest(), id: str(p.id) || newId(), name: str(p.name), age: str(p.age), likes: str(p.likes), allergy: str(p.allergy), gift: str(p.gift) })) })) };
+  out.fish = { groups: arr(f.groups).map(g => ({ n: n(g.n, 0), who: str(g.who), id: id_(g.id) || newId(), name: str(g.name), gifts: arr(g.gifts).map(x => ({ n: n(x.n, 0), id: id_(x.id) || newId(), x: str(x.x), qty: n(x.qty, 1), done: !!x.done })) })),
+    cabins: arr(f.cabins).map(c => ({ ...mkCabin(id_(c.group)), id: id_(c.id) || newId(), n: n(c.n, 0), room: str(c.room), spot: str(c.spot), family: str(c.family), celebrating: str(c.celebrating), notes: str(c.notes), done: !!c.done,
+      people: arr(c.people).map(p => ({ ...mkGuest(), id: id_(p.id) || newId(), name: str(p.name), age: str(p.age), likes: str(p.likes), allergy: str(p.allergy), gift: str(p.gift) })) })) };
   return out;
 }
 const mkCabin = group => ({ id: newId(), group, room: '', spot: '', family: '', celebrating: '', notes: '', done: false, people: [] });
@@ -135,14 +140,14 @@ function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch (e) {}
   if (!raw) return { v: 1, cur: '', tab: 'plan', trips: [] };
-  try { const j = JSON.parse(raw); return { v: 1, cur: String(j.cur || ''), tab: j.tab || 'plan', trips: (j.trips || []).map(cleanTrip) }; }
+  try { const j = JSON.parse(raw), y = j.sync || {}; SY = /^[A-Z2-9]{16}$/.test(y.code) ? { code: y.code, shadow: y.shadow || {}, dirty: y.dirty || {}, clock: y.clock || 0, fresh: !!y.fresh } : { code: '', shadow: {}, dirty: {}, clock: y.clock || 0, fresh: false }; return { v: 1, cur: String(j.cur || ''), tab: j.tab || 'plan', trips: (j.trips || []).map(cleanTrip) }; }
   catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (_) {} return { v: 1, cur: '', tab: 'plan', trips: [] }; }
 }
 function toast(msg, undo) {
   $('#toast span').textContent = msg; $('#toast button').hidden = !undo; $('#toast').hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 5000);
 }
-// Every change goes through here, so it is saved, redrawn and can be undone.
+// Every change goes through here, so it is saved, redrawn, synced and can be undone.
 function change(msg, fn) {
   prev = JSON.stringify(S); fn(trip());
   const ok = save(); draw(); if (msg && ok) toast(msg, true);

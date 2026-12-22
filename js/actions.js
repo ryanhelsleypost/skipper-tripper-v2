@@ -16,8 +16,19 @@ const ACT = {
   update: () => location.reload(),
   sample: () => { change('Sample trip added', () => { const t = sampleTrip(); S.trips.push(t); S.cur = t.id; }); go('show'); },
 
+  startSync: () => { startSharing(); again(); }, stopSync: (b, el) => twice(b, el, 'Tap again to stop. Your trips stay on this phone', () => { stopSharing(); again(); }),
+  startGuests: () => { change('', t => { t.guest = newCode(); }); publishSoon(); watchTicks(); again(); },
+  endGuests: (b, el) => twice(b, el, 'Tap again to end access for every guest', async () => { await endGuests(trip()); again(); }),
+  sendCode: async b => {
+    const code = showCode(b.v, b.v === 'E' ? SY.code : trip().guest), text = `Join me in Skipper Tripper.\n1. Open ${appUrl()} and add it to your Home Screen.\n2. Open it from there, tap "Join with a code" and enter:\n${code}`;
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a message.'); } catch (e) { toast('Press and hold the code to copy it.'); }
+  },
+  leave: () => { const t = trip(); S.trips = S.trips.filter(x => x !== t); S.cur = (S.trips[0] || {}).id || ''; S.tab = 'plan'; save(); connect(); draw(); close_(); },
+  whoAmI: () => open_('whoAmI'), iAm: b => { trip().me = b.v; save(); draw(); close_(); },
+
   done: b => { change('', t => { const x = find(t, b.v); x.done = !x.done; }); again(); },
-  lineOk: b => { change('', t => { const x = find(t, b.v); x.ok = !x.ok; }); again(); },
+  lineOk: b => { if (asGuest()) return guestTick(b.v, !find(trip(), b.v).ok); change('', t => { const x = find(t, b.v); x.ok = !x.ok; }); again(); },
   delItem: b => { change('Removed', t => { t.days.forEach(d => { d.items = d.items.filter(x => x.id !== b.v); }); Object.keys(t.parts).forEach(k => { t.parts[k] = t.parts[k].filter(x => x.id !== b.v); }); t.exps.forEach(e => { if (e.item === b.v) { e.item = ''; e.note = e.note || 'Meal'; } }); }); close_(); },
   delCost: b => { const t = trip(), n = t.exps.filter(e => e.cost === b.v).length; if (n) { toast(`${plural(n, 'expense')} count${n === 1 ? 's' : ''} against this. Move or remove ${n === 1 ? 'it' : 'them'} first.`); return; } change('Cost removed', t => { t.costs = t.costs.filter(c => c.id !== b.v); }); close_(); },
   delExp: b => { change('Expense removed', t => { t.exps = t.exps.filter(e => e.id !== b.v); }); close_(); },
@@ -26,7 +37,7 @@ const ACT = {
   lastMeals: () => { const l = lastMeals(trip()); Object.entries(l.amounts).forEach(([k, v]) => { $('#m' + k).value = v; }); },
 
   fishView: b => { fishView = b.v; draw(); }, fishGroup: b => { fishGroup = b.v; draw(); }, printFish: () => printFish(trip()),
-  cabinDone: b => change('', t => { const c = t.fish.cabins.find(c => c.id === b.v); c.done = !c.done; }),
+  cabinDone: b => asGuest() ? guestTick(b.v, !trip().fish.cabins.find(c => c.id === b.v).done) : change('', t => { const c = t.fish.cabins.find(c => c.id === b.v); c.done = !c.done; }),
   giftDone: b => change('', t => { const x = t.fish.groups.flatMap(g => g.gifts).find(x => x.id === b.v); x.done = !x.done; }),
   giftDel: b => change('Gift removed', t => t.fish.groups.forEach(g => { g.gifts = g.gifts.filter(x => x.id !== b.v); })),
   addGuest: () => { $('#guests').insertAdjacentHTML('beforeend', guestFields(mkGuest(), $('#guests').children.length)); $('#guests').lastElementChild.querySelector('[name=pname]').focus(); },
@@ -36,7 +47,7 @@ const ACT = {
   addSheet: () => { let r; const rows = pasted.result.rows; change('', t => { r = addSheet(t, rows); }); toast([r.added && plural(r.added, 'cabin') + ' added', r.updated && r.updated + ' updated'].filter(Boolean).join(', '), true); pasted = null; close_(); },
 
   export: async () => {
-    const name = `skipper-backup-${today_()}.json`, blob = new Blob([JSON.stringify({ app: 'skipper-tripper-v2', saved: new Date().toISOString(), trips: S.trips }, null, 1)], { type: 'application/json' });
+    const name = `skipper-backup-${today_()}.json`, blob = new Blob([JSON.stringify({ app: 'skipper-tripper-v2', saved: new Date().toISOString(), trips: S.trips.filter(mine).map(({ guest, ...t }) => t) }, null, 1)], { type: 'application/json' });
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -54,13 +65,25 @@ function target(t, what) {
 }
 
 const FORM = {
+  join: async (o, b, form) => {
+    const c = readCode(o.code), warn = m => { $('#jw').textContent = m; $('#jw').hidden = false; }, btn = form.querySelector('.go');
+    if (!c) return warn("That doesn't look like a Skipper code. It starts with E or G and has 16 letters and numbers after it.");
+    btn.textContent = 'Joining';
+    try {
+      if (c.kind === 'G') { const t = await joinAsGuest(c.code); joinWith = ''; draw(); if (t.names.length) open_('whoAmI'); else close_(); return; }
+      if (c.code === SY.code) { btn.textContent = 'Join'; return warn('This phone already uses that code.'); }
+      if (SY.code) { btn.textContent = 'Join'; return warn('This phone already syncs with another code. Stop that first under Share and sync.'); }
+      const r = await fetch(DB + 'st2e-' + c.code + '.json?shallow=true'); if (!r.ok) throw new Error('refused'); if (!await r.json()) throw new Error('none');
+      joinWith = ''; startSharing(c.code); close_(); toast('Joined. Your trips are on their way.');
+    } catch (e) { btn.textContent = 'Join'; warn(e.message === 'none' ? "Nothing is shared under that code. Check it, or ask for a new one." : "Couldn't connect. Check your signal and try again."); }
+  },
   newTrip: o => { const n = checkDates(o.start, o.end); if (!n) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: o.kind, start: o.start, adults: count(o.adults, 1), kids: count(o.kids, 0) }); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (PARKS[t.kind]) setPart(t, 'parks', true); if (t.kind === 'dcl') setPart(t, 'cruise', true); S.trips.push(t); S.cur = t.id; }); go('plan'); },
   editTrip: (o, b, form) => {
     const n = checkDates(o.start, o.end); if (!n) return; const t = trip(), cut = t.days.slice(n), full = cut.filter(d => dayAll(t, d).length || dayExps(t, d).length);
     if (full.length && !form.dataset.sure) { form.dataset.sure = 1; $('#fw').textContent = `This drops the last ${plural(cut.length, 'day')}, including anything planned or logged there. Tap Save again to go ahead.`; $('#fw').hidden = false; return; }
-    change('Trip saved', t => { t.name = o.name.trim() || t.name; t.start = o.start; t.adults = count(o.adults, 1); t.kids = count(o.kids, 0); const gone = t.days.splice(n).map(d => d.id); while (t.days.length < n) t.days.push(mkDay('Day ' + (t.days.length + 1))); t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; }); }); look = null; draw(); close_();
+    change('Trip saved', t => { t.name = o.name.trim() || t.name; t.start = o.start; t.adults = count(o.adults, 1); t.kids = count(o.kids, 0); t.names = [...new Set(o.names.split(',').map(s => s.trim()).filter(Boolean))].slice(0, 30); const gone = t.days.splice(n).map(d => d.id); while (t.days.length < n) t.days.push(mkDay('Day ' + (t.days.length + 1))); t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; }); }); look = null; draw(); close_();
   },
-  line: (o, b) => { change('Added', t => { const xs = b.v === 'pack' ? o.x.split(',').map(s => s.trim()).filter(Boolean) : [o.x.trim()]; xs.forEach(x => t.parts[b.v].push(mkLine(x, { day: o.day || '', t: o.t || '', ok: !!o.ok }))); }); again(); },
+  line: (o, b) => { change('Added', t => { const xs = b.v === 'pack' ? o.x.split(',').map(s => s.trim()).filter(Boolean) : [o.x.trim()]; xs.forEach(x => t.parts[b.v].push(mkLine(x, { day: o.day || '', t: o.t || '', ok: !!o.ok, who: o.who || '' }))); }); again(); },
   item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind, budget: o.kind === 'meal' ? num(o.budget) : null })); }); again(); },
   day: (o, b) => {
     change('Day saved', t => {
@@ -73,7 +96,7 @@ const FORM = {
   edit: (o, b) => {
     change('Saved', t => {
       const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)); x.x = o.x.trim(); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll;
-      if (!from) { x.ok = !!o.ok; if ('day' in o) x.day = o.day; }
+      if (!from) { x.ok = !!o.ok; if ('who' in o) x.who = o.who; if ('day' in o) x.day = o.day; }
       else if (o.day && o.day !== from.id) { from.items = from.items.filter(y => y !== x); t.days.find(d => d.id === o.day).items.push(x); t.exps.forEach(e => { if (e.item === x.id) e.day = o.day; }); }
     }); close_();
   },
@@ -88,7 +111,7 @@ const FORM = {
   meals: (o, b, form) => { const days = new FormData(form).getAll('day'); change('Meals planned', t => t.days.filter(d => days.includes(d.id)).forEach(d => Object.entries(MEALS).forEach(([k, m]) => { const a = num(o[k]); if (a == null) return; const x = d.items.find(x => x.meal === k), budget = a * people(t); if (x) x.budget = budget; else d.items.push(mkItem(m[1], m[0], { kind: 'meal', meal: k, budget })); }))); close_(); },
   cruiseCosts: o => { change('Cruise costs updated', t => { t.nights = Math.max(1, parseInt(o.nights) || 1); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
-  group: (o, b) => { change('Saved', t => { t.fish.groups.find(g => g.id === b.v).name = o.name.trim(); }); close_(); },
+  group: (o, b) => { change('Saved', t => { const g = t.fish.groups.find(g => g.id === b.v); g.name = o.name.trim(); if ('who' in o) g.who = o.who; }); close_(); },
   cabin: (o, b, form) => {
     const f = new FormData(form), all = n => f.getAll(n);
     change('Cabin saved', t => {
@@ -107,17 +130,19 @@ const CHANGE = {
   restore: async el => {
     try {
       const j = JSON.parse(await el.files[0].text()); if (j.app !== 'skipper-tripper-v2' || !Array.isArray(j.trips) || !j.trips.length) throw 0;
-      const ts = j.trips.map(cleanTrip); change(plural(ts.length, 'trip') + ' restored', () => { S.trips = [...S.trips.filter(t => !ts.some(x => x.id === t.id)), ...ts]; if (!S.trips.some(t => t.id === S.cur)) S.cur = ts[0].id; }); close_();
+      const ts = j.trips.map(cleanTrip).filter(mine); ts.forEach(t => { const o = S.trips.find(x => x.id === t.id); if (o) t.guest = o.guest; }); change(plural(ts.length, 'trip') + ' restored', () => { S.trips = [...S.trips.filter(t => !ts.some(x => x.id === t.id)), ...ts]; if (!S.trips.some(t => t.id === S.cur)) S.cur = ts[0].id; }); close_();
     } catch (e) { toast("That isn't a Skipper Tripper v2 backup file."); el.value = ''; }
   },
 };
 
+// The only buttons that do anything while a guest's trip is open.
+const GUEST_OK = ['tab', 'close', 'trips', 'sheet', 'pickTrip', 'look', 'filter', 'jump', 'undo', 'update', 'sample', 'lineOk', 'cabinDone', 'fishGroup', 'printFish', 'whoAmI', 'iAm', 'startSync', 'stopSync', 'sendCode', 'export', 'leave'];
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
-  if (el) { if (!/^del(Trip|Group)$/.test(el.dataset.a)) armed = ''; ACT[el.dataset.a]({ a: el.dataset.a, v: el.dataset.v ?? '' }, el); }
+  if (el) { if (asGuest() && !GUEST_OK.includes(el.dataset.a)) return; if (!/^(del(Trip|Group)|stopSync|endGuests)$/.test(el.dataset.a)) armed = ''; ACT[el.dataset.a]({ a: el.dataset.a, v: el.dataset.v ?? '' }, el); }
   else if (e.target === $('#d') && e.clientY < $('#d').getBoundingClientRect().top) close_();
 });
-document.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.f](Object.fromEntries(new FormData(e.target)), e.target.dataset, e.target); });
+document.addEventListener('submit', e => { e.preventDefault(); if (asGuest() && !['join', 'newTrip'].includes(e.target.dataset.f)) return; FORM[e.target.dataset.f](Object.fromEntries(new FormData(e.target)), e.target.dataset, e.target); });
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);
   if (el.name === 'onTrip') $('#ahead').hidden = el.value === '1';
@@ -126,11 +151,11 @@ document.addEventListener('change', e => {
 });
 $('#d').addEventListener('close', () => { sheet = null; armed = ''; });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) { S.tab = h; draw(); } });
-addEventListener('storage', e => { if (e.key === KEY && e.newValue) { S = load(); prev = null; close_(); draw(); } });   // another tab saved
+addEventListener('storage', e => { if (e.key === KEY && e.newValue) { S = load(); lastKeys = keysOf(flatten(S.trips)); prev = null; close_(); draw(); } });   // another tab saved
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (drawnOn !== today_()) draw(); checkVersion(); } });
 
 function sampleTrip() {
-  const T = today_(), t = mkTrip({ name: 'Sample: parks and a cruise', kind: 'wdw', start: addDays(T, -2), adults: 2, kids: 1, nights: 3 });
+  const T = today_(), t = mkTrip({ name: 'Sample: parks and a cruise', kind: 'wdw', start: addDays(T, -2), adults: 2, kids: 1, nights: 3, sample: true, names: ['Dad', 'Mom', 'Kid'] });
   t.days = ['Fly to Orlando', 'Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Board the ship', 'Day at sea', 'Island day', 'Fly home'].map(mkDay);
   ['flight', 'hotel', 'parks', 'cruise', 'fish', 'pack'].forEach(k => setPart(t, k, true));
   const D = t.days, meal = (d, m, x, budget, done) => { const i = mkItem(MEALS[m][1], x, { kind: 'meal', meal: m, budget, done: !!done }); D[d].items.push(i); return i; };
@@ -156,10 +181,11 @@ async function checkVersion() {
   try { const r = await fetch('js/core.js?fresh=' + Date.now(), { cache: 'no-store' }), v = /VERSION = '([^']+)'/.exec(await r.text()); if (v && v[1] !== VERSION) { const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); $('#update').hidden = false; } } catch (e) {}
 }
 
-S = load();
+S = load(); lastKeys = keysOf(flatten(S.trips));
 if (!trip() || trip().id !== S.cur) S.cur = (trip() || {}).id || '';
 if (TABS.includes(location.hash.slice(1))) S.tab = location.hash.slice(1); else if (trip() && liveDay(trip()) >= 0) S.tab = 'today';
-draw();
+draw(); connect();
+if (/^#join-/i.test(location.hash)) { joinWith = decodeURIComponent(location.hash.slice(6)); history.replaceState(null, '', location.pathname); open_('join'); }
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 checkVersion();

@@ -24,11 +24,12 @@ Plain files, no build step. `js/core.js` has the data shape and saving, `js/view
 
 Data is saved in the browser under `skipper-tripper-v2`, with a backup file for moving it.
 
+`js/sync.js` is sync and guests. Editors share an `E-` code and sync every trip, field by field, with a time stamp on each field so the later change wins. Guests use a `G-` code for one trip and get a separate copy with no costs, expenses or budgets in it; they can only send back ticks for packing and deliveries. Data sits in the same Firebase database as the older apps, under `ledgers/st2e-*` and `ledgers/st2g-*`. Sample trips never sync.
+
 **To release:** bump `VERSION` in `js/core.js` and `CACHE` in `sw.js` together, then push to `main`. Open phones offer the update.
 
 ## Still to build
 
-- Sync that two phones can't overwrite, and guest mode
 - Personal and emergency info
 - Run of show: drag to reorder, iPhone export
 

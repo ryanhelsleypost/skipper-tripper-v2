@@ -126,3 +126,9 @@ details .g{margin:4px 0 14px}
 .dh>.f{flex:1}
 details summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--dim)}
 details[open] summary::after{content:"−"}
+/* guests see, but don't edit */
+.guest main [data-a="day"]:not(.sr),.guest main [data-a="endDay"]:not(.sr),.guest main [data-a="sheet"],.guest main .nowb .go:not(.look),.guest main form{display:none}
+.guest .sr,.guest .fx .open{cursor:default}
+nav button[hidden]{display:none}
+nav .col{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:auto}
+.code{font:700 19px/1.4 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:12px;padding:12px;text-align:center;user-select:all;-webkit-user-select:all}

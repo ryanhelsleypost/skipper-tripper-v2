@@ -7,24 +7,28 @@ const ART = {
   park: '<g stroke="#ffc83d" stroke-width="3" fill="none"><circle cx="478" cy="44" r="34"/><path d="M478 10v68M444 44h68M454 20l48 48M502 20l-48 48M478 44l-18 52M478 44l18 52"/></g><path d="M40 96C90 96 100 26 142 26s40 58 84 58 44-44 82-44 42 56 92 56" fill="none" stroke="#fff" stroke-width="5"/><path stroke="#6fa3d3" stroke-width="3" d="M112 48v48M142 28v68M172 48v48M280 50v46M308 42v54M336 54v42"/><path fill="#d8412f" d="M124 14h13v12h-13zM141 12h13v12h-13z"/>',
   city: '<circle cx="180" cy="26" r="16" fill="#ffc83d"/><path fill="#1d5c94" d="M0 60h50V40h46v20h60V30h44v30h60V44h50v16h50V28h46v32h60V42h54v18h120v36H0z"/><path fill="#2f86c4" d="M20 96V66h50v30zM100 96V52h40v44zM230 96V34h16V20h6V6h4v14h6v14h16v62zM330 96V58h48v38zM420 96V46l22-14 22 14v50zM520 96V62h60v34z"/><path stroke="#ffe08a" stroke-width="4" stroke-dasharray="4 7" d="M112 60v32M126 60v32M242 44v48M262 44v48M345 66v26M362 66v26M436 54v38M450 54v38M540 70v22M560 70v22"/>',
 };
-const TABS = ['plan', 'show', 'today', 'money', 'fish'];
+const TABS = ['plan', 'show', 'today', 'money', 'fish', 'pack'];
+// Which tabs show: guests never get Plan or Money.
+const tabsFor = t => t.guestOf ? ['today', 'show', ...(t.parts.pack ? ['pack'] : []), ...(t.parts.fish ? ['fish'] : [])] : ['plan', 'show', 'today', 'money'];
 
 function draw() {
   drawnOn = today_();
   const t = trip();
   $('#nav').hidden = !t; $('#hd').className = t ? '' : 'none';
   if (!t) {
+    document.body.classList.remove('guest');
     $('#tn').textContent = 'Where to?'; $('#ts').textContent = 'Plan it, run it, and know what it cost.'; $('#art').innerHTML = ART.ship;
-    $('#m').innerHTML = `<section style="display:grid;gap:12px"><h2>No trips yet</h2><p>A new trip asks for a type, a name, dates and who's going. You add flights, parks or a cruise only if you need them.</p><button class="go" data-a="sheet" data-v="newTrip">Start a trip</button><button class="alt" data-a="sample">Look around with a sample trip</button><button class="txt" data-a="sheet" data-v="backup">Restore from a backup</button></section>`;
+    $('#m').innerHTML = `<section style="display:grid;gap:12px"><h2>No trips yet</h2><p>A new trip asks for a type, a name, dates and who's going. You add flights, parks or a cruise only if you need them.</p><button class="go" data-a="sheet" data-v="newTrip">Start a trip</button><button class="alt" data-a="sample">Look around with a sample trip</button><button class="alt" data-a="sheet" data-v="join">Join with a code</button><button class="txt" data-a="sheet" data-v="backup">Restore from a backup</button></section>`;
     return;
   }
-  if (!TABS.includes(S.tab) || (S.tab === 'fish' && !t.parts.fish)) S.tab = 'plan';
-  document.querySelectorAll('nav button').forEach(b => { const on = b.dataset.v === S.tab || (S.tab === 'fish' && b.dataset.v === 'plan'); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  const tabs = tabsFor(t); document.body.classList.toggle('guest', !!t.guestOf);
+  if (!tabs.includes(S.tab) && !(S.tab === 'fish' && t.parts.fish)) S.tab = tabs[0];
+  document.querySelectorAll('nav button').forEach(b => { b.hidden = !tabs.includes(b.dataset.v); const on = b.dataset.v === S.tab || (S.tab === 'fish' && b.dataset.v === 'plan'); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   const i = liveDay(t), w = dayDiff(t.start, today_());
   $('#tn').textContent = t.name;
   $('#ts').textContent = fmt(t.start, { month: 'short', day: 'numeric' }) + ' to ' + fmt(endOf(t), { month: 'short', day: 'numeric' }) + (i >= 0 ? `, day ${i + 1} of ${t.days.length}` : w > 0 ? `, ${plural(w, 'day')} to go` : ', finished');
   $('#art').innerHTML = t.parts.parks ? ART.park : t.parts.cruise ? ART.ship : ART.city;
-  $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: vMoney, fish: vFish }[S.tab](t);
+  $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: vMoney, fish: vFish, pack: vPack }[S.tab](t);
 }
 
 // ── Plan ──
@@ -79,9 +83,9 @@ function vShow(t) {
 // ── Today ──
 function itemRow(t, x, extra = '') {
   const under = x.kind === 'll' ? '<span class="dim">Lightning Lane' + (x.ll ? ', ' + LL_NOTE[x.ll] : '') + '</span>'
-    : x.kind === 'meal' ? `<span class="dim">${x.budget != null ? balance(x.budget, spentOn(t, x.id)) + (spentOn(t, x.id) > x.budget ? ' over' : ' left') : wasLogged(t, x.id) ? $c(spentOn(t, x.id)) + ' spent' : 'No budget'}</span>`
+    : x.kind === 'meal' ? t.guestOf ? '' : `<span class="dim">${x.budget != null ? balance(x.budget, spentOn(t, x.id)) + (spentOn(t, x.id) > x.budget ? ' over' : ' left') : wasLogged(t, x.id) ? $c(spentOn(t, x.id)) + ' spent' : 'No budget'}</span>`
     : x.part ? `<span class="${x.ok ? 'dim' : 'warn'}">${x.ok ? '' : 'Not '}${PARTS[x.part].ok}${x.ok ? '' : ' yet'}</span>` : '';
-  return `<li class="it ${x.done ? 'done' : ''}"><button class="ck" data-a="done" data-v="${E(x.id)}" aria-pressed="${x.done}" aria-label="Done: ${E(x.x)}"><i>${x.done ? '✓' : ''}</i></button><time>${clock(x.t)}</time><span class="f">${E(x.x)}${under ? '<br>' + under : ''}</span>${extra}</li>`;
+  return `<li class="it ${x.done ? 'done' : ''}">${t.guestOf ? '' : `<button class="ck" data-a="done" data-v="${E(x.id)}" aria-pressed="${x.done}" aria-label="Done: ${E(x.x)}"><i>${x.done ? '✓' : ''}</i></button>`}<time>${clock(x.t)}</time><span class="f">${E(x.x)}${under ? '<br>' + under : ''}</span>${extra}</li>`;
 }
 function stillOpen(t) {
   const out = [];
@@ -100,10 +104,11 @@ function vToday(t) {
   const live = liveDay(t), i = look != null ? Math.min(look, t.days.length - 1) : live;
   if (i < 0) {
     const w = dayDiff(t.start, today_());
+    if (w < 0 && t.guestOf) return '<section><h2>Trip finished</h2><p style="margin-top:8px">The run of show is still here to look back on.</p></section>';
     if (w < 0) return `<section><h2>Trip finished</h2><p style="margin:8px 0 14px">You logged ${$c(sum(t.exps, e => e.amt))} on the trip. Your next trip can use these meal amounts as a starting point.</p><div class="g" style="display:grid;gap:10px"><button class="go" data-a="tab" data-v="money">See the money</button><button class="alt" data-a="look" data-v="0">Look back at day 1</button></div></section>`;
-    const open = stillOpen(t);
-    return `<section class="nowb"><p>Until you leave</p><h2>${plural(w, 'day')}</h2><p>This turns into Now and Next once the trip starts.</p><button class="go" data-a="look" data-v="0">Preview day 1</button></section>
-    <section><div class="row"><h2>Still open</h2></div><ul class="days">${open.map(x => `<li><button class="day" data-a="${x[0]}" data-v="${E(x[1])}"><span class="f">${E(x[2])}</span><span class="txt">Open</span></button></li>`).join('') || '<li class="it">Everything is set.</li>'}</ul></section>`;
+    const open = t.guestOf ? [] : stillOpen(t);
+    return `<section class="nowb"><p>Until you leave</p><h2>${plural(w, 'day')}</h2><p>This turns into Now and Next once the trip starts.</p><button class="go look" data-a="look" data-v="0">Preview day 1</button></section>
+    ${t.guestOf ? '' : '<section><div class="row"><h2>Still open</h2></div>'}<ul class="days">${t.guestOf ? '' : open.map(x => `<li><button class="day" data-a="${x[0]}" data-v="${E(x[1])}"><span class="f">${E(x[2])}</span><span class="txt">Open</span></button></li>`).join('') || '<li class="it">Everything is set.</li>'}</ul>${t.guestOf ? '' : '</section>'}`;
   }
   const d = t.days[i], all = dayAll(t, d), list = all.filter(x => x.meal !== 's' && x.ll !== 'missed'), open = list.filter(x => !x.done), done = list.length - open.length, ex = dayExps(t, d);
   const arrow = (to, sign, label, ok) => `<button class="alt" data-a="look" data-v="${to}" ${ok ? '' : 'disabled style="opacity:.35"'} aria-label="${label}">${sign}</button>`;
@@ -113,7 +118,7 @@ function vToday(t) {
     : list.length ? `<h2>All done</h2><p>That was everything on the list.</p><button class="go" data-a="endDay" data-v="${E(d.id)}">Wrap up the day</button>`
     : `<h2>Nothing planned</h2><p>Leave it open, or add something.</p><button class="go" data-a="day" data-v="${E(d.id)}">Add a plan</button>`}</div>
   ${list.length ? `<div class="bar" role="img" aria-label="${done} of ${list.length} done"><i style="width:${done / list.length * 100}%"></i></div>` : ''}</section>
-  <section><div class="row"><h2 class="f">Log an expense</h2><b>${$c(sum(ex, e => e.amt))} today</b></div>${expenseForm(t, d)}</section>
+  ${t.guestOf ? '' : `<section><div class="row"><h2 class="f">Log an expense</h2><b>${$c(sum(ex, e => e.amt))} today</b></div>${expenseForm(t, d)}</section>`}
   ${fish ? `<section><button class="day alt" style="padding:12px 14px;border-radius:14px" data-a="tab" data-v="fish"><span class="f"><h3>Fish Extender</h3><span class="dim">${partNote(t, 'fish')}</span></span><span class="txt">Open</span></button></section>` : ''}
   <section><div class="row"><h2 class="f">The day</h2><button class="txt" data-a="day" data-v="${E(d.id)}">Edit</button><button class="alt" data-a="endDay" data-v="${E(d.id)}">End day</button></div><ul>${all.map(x => itemRow(t, x)).join('') || '<li class="dim">Nothing on the list.</li>'}</ul></section>`;
 }
@@ -146,4 +151,10 @@ function vMoney(t) {
     ${blank ? `<p class="warn" style="margin-top:10px">${plural(blank, 'cost')} ${blank === 1 ? 'is' : 'are'} blank and not in these totals.</p>` : ''}</section>
   <section><div class="row"><h2 class="f">Pay ahead</h2><button class="txt" data-a="cost" data-v="">Add a cost</button></div>${ahead.map(line).join('') || '<p class="dim">Nothing yet.</p>'}</section>
   <section><div class="row"><h2>Set aside for the trip</h2></div><p class="dim">Expenses you log count against these.</p>${aside.map(line).join('')}</section>`;
+}
+
+// ── Packing, for guests: their own things plus anything shared ──
+function vPack(t) {
+  const l = t.parts.pack || [], own = t.me ? l.filter(x => x.who === t.me || !x.who) : l;
+  return `<section><div class="row"><h2 class="f">${t.me ? E(t.me) + "'s packing" : 'Packing'}</h2>${t.names.length ? '<button class="txt" data-a="whoAmI">Not you?</button>' : ''}</div><p class="dim">${own.filter(x => x.ok).length} of ${own.length} packed</p><ul>${own.map(x => `<li class="it"><button class="ck" data-a="lineOk" data-v="${E(x.id)}" aria-pressed="${x.ok}" aria-label="Packed: ${E(x.x)}"><i>${x.ok ? '✓' : ''}</i></button><span class="f">${E(x.x)}${x.who ? '' : '<br><span class="dim">Shared</span>'}</span></li>`).join('') || '<li class="dim">Nothing to pack yet.</li>'}</ul></section>`;
 }

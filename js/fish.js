@@ -14,14 +14,17 @@ const groupName = (t, id) => (t.fish.groups.find(g => g.id === id) || {}).name |
 const placeOf = c => [deckOf(c.room) ? 'Deck ' + deckOf(c.room) : '', spotOf(c)].filter(Boolean).join(', ') || 'Room not set';
 
 function vFish(t) {
-  const F = t.fish; if (!F.groups.some(g => g.id === fishGroup)) fishGroup = '';
+  // Guests see the groups they deliver for, plus any without a name on them.
+  const ok = g => !t.guestOf || !t.me || !g.who || g.who === t.me, mineG = t.fish.groups.filter(ok);
+  const F = { groups: mineG, cabins: t.fish.cabins.filter(c => mineG.some(g => g.id === c.group)) }; if (!F.groups.some(g => g.id === fishGroup)) fishGroup = '';
   const cabins = F.cabins.filter(c => !fishGroup || c.group === fishGroup).sort(walkOrder), done = cabins.filter(c => c.done).length;
-  const seg = `<div class="seg">${[['deliver', 'Deliver'], ['gifts', 'Gifts']].map(([k, l]) => `<button class="${fishView === k ? 'go' : 'alt'}" data-a="fishView" data-v="${k}" aria-pressed="${fishView === k}">${l}</button>`).join('')}</div>`;
+  const seg = t.guestOf ? '' : `<div class="seg">${[['deliver', 'Deliver'], ['gifts', 'Gifts']].map(([k, l]) => `<button class="${fishView === k ? 'go' : 'alt'}" data-a="fishView" data-v="${k}" aria-pressed="${fishView === k}">${l}</button>`).join('')}</div>`;
   const chips = F.groups.length > 1 ? `<div class="wrap" style="margin-bottom:14px">${[['', 'All groups'], ...F.groups.map(g => [g.id, g.name])].map(([k, l]) => `<button class="${fishGroup === k ? 'go' : 'alt'}" style="font-size:15px" data-a="fishGroup" data-v="${E(k)}" aria-pressed="${fishGroup === k}">${E(l)}</button>`).join('')}</div>` : '';
-  const top = `<section><div class="row"><h2 class="f">Fish Extender</h2><button class="txt" data-a="tab" data-v="plan">Back to Plan</button></div>`;
-  const add = `<div class="two"><button class="${F.cabins.length ? 'alt' : 'go'}" data-a="sheet" data-v="paste">Paste a sheet</button><button class="alt" data-a="cabin" data-v="">Add a cabin</button></div>`;
+  const top = `<section><div class="row"><h2 class="f">Fish Extender</h2>${t.guestOf ? '' : '<button class="txt" data-a="tab" data-v="plan">Back to Plan</button>'}</div>`;
+  const add = t.guestOf ? '' : `<div class="two"><button class="${F.cabins.length ? 'alt' : 'go'}" data-a="sheet" data-v="paste">Paste a sheet</button><button class="alt" data-a="cabin" data-v="">Add a cabin</button></div>`;
+  if (t.guestOf && !F.cabins.length) return top + '<p>No cabins to deliver to yet.</p></section>';
   if (!F.cabins.length && !F.groups.length) return top + `<p style="margin-bottom:14px">Bring in the cabins you're gifting to. Copy the rows from your group's sign-up sheet and paste them, or add cabins one at a time.</p>${add}</section>`;
-  if (fishView === 'gifts') return top + seg + chips + '</section>' + F.groups.filter(g => !fishGroup || g.id === fishGroup).map(g => {
+  if (fishView === 'gifts' && !t.guestOf) return top + seg + chips + '</section>' + F.groups.filter(g => !fishGroup || g.id === fishGroup).map(g => {
     const cs = F.cabins.filter(c => c.group === g.id), ps = cs.flatMap(c => c.people), little = ps.filter(p => { const y = ageYears(p.age); return y != null && y < 5; }).length;
     const each = ps.filter(p => p.gift);
     return `<section><div class="row"><h2 class="f">${E(g.name)}</h2><button class="txt" data-a="group" data-v="${E(g.id)}">Edit</button></div><p class="dim">${plural(cs.length, 'cabin')}, ${plural(ps.length, 'person', 'people')}${little ? `, ${little} under 5` : ''}</p>
