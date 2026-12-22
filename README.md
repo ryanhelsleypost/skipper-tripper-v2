@@ -15,11 +15,23 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Money screen** shows Budgeted, Actual and Diff.
 - **Run of show** puts travel, park hours, rides, meals, plans and expenses on one timeline.
 
+- **Fish Extender only with a cruise.** It has two views: Deliver (one list in ship order) and Gifts (what to get ready, per group). Pasting a sheet again updates rooms instead of adding them twice.
+- **No import from the old Skipper.** Trips start fresh here.
+
+## How it's put together
+
+Plain files, no build step. `js/core.js` has the data shape and saving, `js/views.js` the four screens, `js/fish.js` Fish Extender and the sheet reader, `js/sheets.js` the slide-up forms, `js/actions.js` buttons, forms and start-up. Every change goes through `change()`, which saves, redraws and allows undo.
+
+Data is saved in the browser under `skipper-tripper-v2`, with a backup file for moving it.
+
+**To release:** bump `VERSION` in `js/core.js` and `CACHE` in `sw.js` together, then push to `main`. Open phones offer the update.
+
 ## Still to build
 
 - Sync that two phones can't overwrite, and guest mode
-- Copying trips over from the current Skipper, leaving the originals untouched
-- Live wait times, personal and emergency info, full Fish Extender
+- Personal and emergency info
 - Run of show: drag to reorder, iPhone export
+
+On hold: live wait times.
 
 This repo is public. Never commit names with birth dates, passport or license numbers, medical details or sync codes.

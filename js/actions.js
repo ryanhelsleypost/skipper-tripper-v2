@@ -1,0 +1,165 @@
+// What buttons (data-a) and forms (data-f) do, then start-up.
+const go = tab => { close_(); S.tab = tab; look = null; filter = ''; save(); history.replaceState(null, '', '#' + tab); draw(); scrollTo(0, 0); };
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth';
+let armed = '';
+// First tap warns, second tap does it.
+const twice = (b, el, warning, fn) => { const k = b.a + b.v; if (armed === k) { armed = ''; fn(); } else { armed = k; el.textContent = warning; el.classList.add('warn'); } };
+
+const ACT = {
+  tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; open_(b.v); },
+  part: b => open_('part', b.v), day: b => open_('day', b.v), edit: b => open_('edit', b.v), endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
+  cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && c.calc === 'meals' ? 'meals' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
+  look: b => { look = +b.v; if (S.tab !== 'today') S.tab = 'today'; draw(); }, filter: b => { filter = b.v; draw(); }, moneyView: b => { moneyView = b.v; draw(); },
+  jump: () => $('#day' + liveDay(trip())).scrollIntoView({ behavior: calm() }),
+  pickTrip: b => { S.cur = b.v; $('#toast').hidden = true; fishGroup = ''; go(liveDay(trip()) >= 0 ? 'today' : 'plan'); },
+  undo: () => { if (prev) { S = JSON.parse(prev); prev = null; save(); draw(); if (sheet) try { again(); } catch (e) { close_(); } } $('#toast').hidden = true; },
+  update: () => location.reload(),
+  sample: () => { change('Sample trip added', () => { const t = sampleTrip(); S.trips.push(t); S.cur = t.id; }); go('show'); },
+
+  done: b => { change('', t => { const x = find(t, b.v); x.done = !x.done; }); again(); },
+  lineOk: b => { change('', t => { const x = find(t, b.v); x.ok = !x.ok; }); again(); },
+  delItem: b => { change('Removed', t => { t.days.forEach(d => { d.items = d.items.filter(x => x.id !== b.v); }); Object.keys(t.parts).forEach(k => { t.parts[k] = t.parts[k].filter(x => x.id !== b.v); }); t.exps.forEach(e => { if (e.item === b.v) { e.item = ''; e.note = e.note || 'Meal'; } }); }); close_(); },
+  delCost: b => { const t = trip(), n = t.exps.filter(e => e.cost === b.v).length; if (n) { toast(`${plural(n, 'expense')} count${n === 1 ? 's' : ''} against this. Move or remove ${n === 1 ? 'it' : 'them'} first.`); return; } change('Cost removed', t => { t.costs = t.costs.filter(c => c.id !== b.v); }); close_(); },
+  delExp: b => { change('Expense removed', t => { t.exps = t.exps.filter(e => e.id !== b.v); }); close_(); },
+  delTrip: (b, el) => twice(b, el, 'Tap again to delete the whole trip', () => { change('Trip deleted', t => { S.trips = S.trips.filter(x => x !== t); S.cur = (S.trips[0] || {}).id || ''; S.tab = 'plan'; }); close_(); }),
+  moveLeft: b => { change('Moved to tomorrow', t => { const i = t.days.findIndex(d => d.id === b.v), d = t.days[i], l = d.items.filter(x => !x.done && !x.kind); d.items = d.items.filter(x => !l.includes(x)); t.days[i + 1].items.push(...l); }); close_(); },
+  lastMeals: () => { const l = lastMeals(trip()); Object.entries(l.amounts).forEach(([k, v]) => { $('#m' + k).value = v; }); },
+
+  fishView: b => { fishView = b.v; draw(); }, fishGroup: b => { fishGroup = b.v; draw(); }, printFish: () => printFish(trip()),
+  cabinDone: b => change('', t => { const c = t.fish.cabins.find(c => c.id === b.v); c.done = !c.done; }),
+  giftDone: b => change('', t => { const x = t.fish.groups.flatMap(g => g.gifts).find(x => x.id === b.v); x.done = !x.done; }),
+  giftDel: b => change('Gift removed', t => t.fish.groups.forEach(g => { g.gifts = g.gifts.filter(x => x.id !== b.v); })),
+  addGuest: () => { $('#guests').insertAdjacentHTML('beforeend', guestFields(mkGuest(), $('#guests').children.length)); $('#guests').lastElementChild.querySelector('[name=pname]').focus(); },
+  delCabin: b => { change('Cabin removed', t => { t.fish.cabins = t.fish.cabins.filter(c => c.id !== b.v); }); close_(); },
+  delGroup: (b, el) => twice(b, el, 'Tap again to remove the group and everything in it', () => { change('Group removed', t => { t.fish.groups = t.fish.groups.filter(g => g.id !== b.v); t.fish.cabins = t.fish.cabins.filter(c => c.group !== b.v); }); close_(); }),
+  readSheet: () => { const raw = $('#pst').value; pasted = { raw, result: raw.trim() ? readSheet(raw) : null }; again(); },
+  addSheet: () => { let r; const rows = pasted.result.rows; change('', t => { r = addSheet(t, rows); }); toast([r.added && plural(r.added, 'cabin') + ' added', r.updated && r.updated + ' updated'].filter(Boolean).join(', '), true); pasted = null; close_(); },
+
+  export: async () => {
+    const name = `skipper-backup-${today_()}.json`, blob = new Blob([JSON.stringify({ app: 'skipper-tripper-v2', saved: new Date().toISOString(), trips: S.trips }, null, 1)], { type: 'application/json' });
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  },
+};
+
+const checkDates = (s, e) => { const n = s && e ? dayDiff(e, s) + 1 : 0; const bad = n < 1 ? 'The last day needs to be on or after the first.' : n > 60 ? 'Trips can be up to 60 days.' : ''; if (bad) { $('#fw').textContent = bad; $('#fw').hidden = false; return 0; } return n; };
+const count = (v, min) => Math.max(min, Math.min(30, parseInt(v) || 0));
+// Turns the picked button ("i:<meal>", "c:<cost>", "food", "other") into what the expense counts against.
+function target(t, what) {
+  const named = n => { let c = t.costs.find(c => c.name === n); if (!c) t.costs.push(c = mkCost(n)); return c.id; };
+  if (what.startsWith('i:')) return { item: what.slice(2), cost: named('Meals and snacks') };
+  if (what.startsWith('c:')) return { item: '', cost: what.slice(2) };
+  return { item: '', cost: named(what === 'food' ? 'Meals and snacks' : 'Other') };
+}
+
+const FORM = {
+  newTrip: o => { const n = checkDates(o.start, o.end); if (!n) return; change('Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: o.kind, start: o.start, adults: count(o.adults, 1), kids: count(o.kids, 0) }); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (PARKS[t.kind]) setPart(t, 'parks', true); if (t.kind === 'dcl') setPart(t, 'cruise', true); S.trips.push(t); S.cur = t.id; }); go('plan'); },
+  editTrip: (o, b, form) => {
+    const n = checkDates(o.start, o.end); if (!n) return; const t = trip(), cut = t.days.slice(n), full = cut.filter(d => dayAll(t, d).length || dayExps(t, d).length);
+    if (full.length && !form.dataset.sure) { form.dataset.sure = 1; $('#fw').textContent = `This drops the last ${plural(cut.length, 'day')}, including anything planned or logged there. Tap Save again to go ahead.`; $('#fw').hidden = false; return; }
+    change('Trip saved', t => { t.name = o.name.trim() || t.name; t.start = o.start; t.adults = count(o.adults, 1); t.kids = count(o.kids, 0); const gone = t.days.splice(n).map(d => d.id); while (t.days.length < n) t.days.push(mkDay('Day ' + (t.days.length + 1))); t.exps = t.exps.filter(e => !gone.includes(e.day)); allLines(t).forEach(x => { if (gone.includes(x.day)) x.day = ''; }); }); look = null; draw(); close_();
+  },
+  line: (o, b) => { change('Added', t => { const xs = b.v === 'pack' ? o.x.split(',').map(s => s.trim()).filter(Boolean) : [o.x.trim()]; xs.forEach(x => t.parts[b.v].push(mkLine(x, { day: o.day || '', t: o.t || '', ok: !!o.ok }))); }); again(); },
+  item: (o, b) => { change('Added', t => { t.days.find(d => d.id === b.v).items.push(mkItem(o.t, o.x.trim(), { kind: o.kind, budget: o.kind === 'meal' ? num(o.budget) : null })); }); again(); },
+  day: (o, b) => {
+    change('Day saved', t => {
+      const d = t.days.find(d => d.id === b.v), was = d.park, plain = s => !s || s === was || /^Day \d+$/.test(s); d.title = o.title.trim();
+      if ('park' in o && o.park !== was) { if (plain(d.title)) d.title = o.park; d.park = o.park; d.hours = d.checked = ''; }
+      else if ('hours' in o) { d.hours = o.hours.trim(); d.checked = d.hours ? today_() : ''; }
+      if (!d.title) d.title = 'Day ' + (t.days.indexOf(d) + 1);
+    }); again();
+  },
+  edit: (o, b) => {
+    change('Saved', t => {
+      const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)); x.x = o.x.trim(); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll;
+      if (!from) { x.ok = !!o.ok; if ('day' in o) x.day = o.day; }
+      else if (o.day && o.day !== from.id) { from.items = from.items.filter(y => y !== x); t.days.find(d => d.id === o.day).items.push(x); t.exps.forEach(e => { if (e.item === x.id) e.day = o.day; }); }
+    }); close_();
+  },
+  expense: (o, b) => {
+    const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; }
+    const t = trip(), x = o.what.startsWith('i:') && find(t, o.what.slice(2)); let msg = $c(amt) + ' logged';
+    if (x && x.budget != null) { const g = Math.round((x.budget - spentOn(t, x.id) - amt) * 100) / 100; msg += g >= 0 ? `, (${$c(g)}) left` : `, ${$c(-g)} over`; }
+    change(msg, t => { t.exps.push({ id: newId(), day: b.v, amt, note: o.note.trim() || (o.what === 'food' ? 'Other food' : ''), ...target(t, o.what) }); if (x && x.meal !== 's') find(t, x.id).done = true; });
+  },
+  exp: (o, b) => { const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; } change('Expense saved', t => Object.assign(t.exps.find(e => e.id === b.v), { amt, note: o.note.trim() }, target(t, o.what))); close_(); },
+  cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); c.plan = num(o.plan); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && c.plan != null; }); close_(); },
+  meals: (o, b, form) => { const days = new FormData(form).getAll('day'); change('Meals planned', t => t.days.filter(d => days.includes(d.id)).forEach(d => Object.entries(MEALS).forEach(([k, m]) => { const a = num(o[k]); if (a == null) return; const x = d.items.find(x => x.meal === k), budget = a * people(t); if (x) x.budget = budget; else d.items.push(mkItem(m[1], m[0], { kind: 'meal', meal: k, budget })); }))); close_(); },
+  cruiseCosts: o => { change('Cruise costs updated', t => { t.nights = Math.max(1, parseInt(o.nights) || 1); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
+  gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
+  group: (o, b) => { change('Saved', t => { t.fish.groups.find(g => g.id === b.v).name = o.name.trim(); }); close_(); },
+  cabin: (o, b, form) => {
+    const f = new FormData(form), all = n => f.getAll(n);
+    change('Cabin saved', t => {
+      let c = t.fish.cabins.find(c => c.id === b.v); if (!c) t.fish.cabins.push(c = mkCabin(''));
+      let g = t.fish.groups.find(g => g.id === o.group); if (!g) t.fish.groups.push(g = { id: newId(), name: (o.newGroup || '').trim() || 'My group', gifts: [] });
+      Object.assign(c, { group: g.id, room: o.room.trim(), family: o.family.trim(), celebrating: o.celebrating.trim(), notes: o.notes.trim(), spot: o.spot });
+      c.people = all('pid').map((id, i) => ({ id, name: all('pname')[i].trim(), age: all('page')[i].trim(), likes: all('plikes')[i].trim(), allergy: all('pallergy')[i].trim(), gift: all('pgift')[i].trim() })).filter(p => p.name);
+      if (fishGroup) fishGroup = g.id;
+    }); close_();
+  },
+};
+
+const CHANGE = {
+  part: el => { change(PARTS[el.value].name + (el.checked ? ' added' : ' removed'), t => setPart(t, el.value, el.checked)); again(); },
+  map: el => { const m = [...pasted.result.map]; if (el.value) m.forEach((v, i) => { if (v === el.value) m[i] = ''; }); m[el.dataset.i] = el.value; pasted.result = readSheet(pasted.raw, m); again(); $('#d details').open = true; },
+  restore: async el => {
+    try {
+      const j = JSON.parse(await el.files[0].text()); if (j.app !== 'skipper-tripper-v2' || !Array.isArray(j.trips) || !j.trips.length) throw 0;
+      const ts = j.trips.map(cleanTrip); change(plural(ts.length, 'trip') + ' restored', () => { S.trips = [...S.trips.filter(t => !ts.some(x => x.id === t.id)), ...ts]; if (!S.trips.some(t => t.id === S.cur)) S.cur = ts[0].id; }); close_();
+    } catch (e) { toast("That isn't a Skipper Tripper v2 backup file."); el.value = ''; }
+  },
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]');
+  if (el) { if (!/^del(Trip|Group)$/.test(el.dataset.a)) armed = ''; ACT[el.dataset.a]({ a: el.dataset.a, v: el.dataset.v ?? '' }, el); }
+  else if (e.target === $('#d') && e.clientY < $('#d').getBoundingClientRect().top) close_();
+});
+document.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.f](Object.fromEntries(new FormData(e.target)), e.target.dataset, e.target); });
+document.addEventListener('change', e => {
+  const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);
+  if (el.name === 'onTrip') $('#ahead').hidden = el.value === '1';
+  if (el.id === 'bg') $('#bnl').hidden = el.value !== '+';
+  if (el.id === 'ns' && !$('#ne').value) $('#ne').value = el.value;
+});
+$('#d').addEventListener('close', () => { sheet = null; armed = ''; });
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) { S.tab = h; draw(); } });
+addEventListener('storage', e => { if (e.key === KEY && e.newValue) { S = load(); prev = null; close_(); draw(); } });   // another tab saved
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (drawnOn !== today_()) draw(); checkVersion(); } });
+
+function sampleTrip() {
+  const T = today_(), t = mkTrip({ name: 'Sample: parks and a cruise', kind: 'wdw', start: addDays(T, -2), adults: 2, kids: 1, nights: 3 });
+  t.days = ['Fly to Orlando', 'Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Board the ship', 'Day at sea', 'Island day', 'Fly home'].map(mkDay);
+  ['flight', 'hotel', 'parks', 'cruise', 'fish', 'pack'].forEach(k => setPart(t, k, true));
+  const D = t.days, meal = (d, m, x, budget, done) => { const i = mkItem(MEALS[m][1], x, { kind: 'meal', meal: m, budget, done: !!done }); D[d].items.push(i); return i; };
+  const cost = (n, o) => Object.assign(t.costs.find(c => c.name === n), o), spend = (d, n, amt, note, i) => t.exps.push({ id: newId(), day: D[d].id, cost: t.costs.find(c => c.name === n).id, amt, note, item: i ? i.id : '' });
+  [[1, '9 AM to 10 PM', -3], [2, '9 AM to 9 PM', 0], [3, '', 0]].forEach(([i, h, a]) => { D[i].park = D[i].title; D[i].hours = h; D[i].checked = h ? addDays(T, a) : ''; });
+  t.parts.flight.push(mkLine('Flight, LAX to Orlando', { ok: true, day: D[0].id, t: '07:15', done: true }), mkLine('Flight, Orlando to LAX', { ok: true, day: D[7].id, t: '17:40' }));
+  t.parts.hotel.push(mkLine('Check in at the resort', { ok: true, day: D[0].id, t: '16:30', done: true }), mkLine('Check out', { ok: true, day: D[4].id, t: '09:30' }));
+  t.parts.cruise.push(mkLine('Port arrival time', { day: D[4].id, t: '11:30' }));
+  t.parts.pack.push(mkLine('Ponchos', { ok: true }), mkLine('Swimsuits'), mkLine('Lanyards', { ok: true }));
+  spend(0, 'Meals and snacks', 121, '', meal(0, 'd', 'Dinner at the hotel', 114, 1)); spend(1, 'Meals and snacks', 58, '', meal(1, 'l', 'Quick lunch', 66, 1)); spend(1, 'Lightning Lane', 78, 'Multi Pass');
+  spend(2, 'Meals and snacks', 39, '', meal(2, 'b', 'Breakfast to go', 42, 1)); meal(2, 'l', 'Lunch in World Showcase', 75); meal(2, 'd', 'Dinner reservation', 180); spend(2, 'Meals and snacks', 12, 'Pretzel', meal(2, 's', 'Snacks', 30)); spend(2, 'Merch', 45, 'Ears'); meal(3, 'l', 'Quick lunch', 66);
+  D[1].items.push(mkItem('10:40', "Peter Pan's Flight", { kind: 'll', ll: 'got', done: true }), mkItem('21:00', 'Fireworks', { done: true }));
+  D[2].items.push(mkItem('08:30', 'Rope drop', { done: true }), mkItem('10:20', 'Test Track', { kind: 'll', ll: 'got', done: true }), mkItem('14:10', "Remy's Ratatouille Adventure", { kind: 'll', ll: 'got' }), mkItem('21:00', 'Fireworks'));
+  D[3].items.push(mkItem('08:30', 'Rope drop'), mkItem('', 'Slinky Dog Dash', { kind: 'll' })); D[6].items.push(mkItem('09:00', 'Beach'));
+  [['Flights', 1180], ['Hotel', 2140], ['Park tickets', 1650], ['Cruise fare', 3200]].forEach(([n, plan]) => cost(n, { plan, guess: false, paid: true })); cost('Lightning Lane', { plan: 180 }); cost('Merch', { plan: 250 });
+  addSheet(t, readSheet('Stateroom\tFamily Name\tFirst Names\tAges\tFavorites\tAllergies\n7528\tRivera\tAna, Leo\t38F, 7M\tLeo - Goofy\tNone\n6142\tChen\tMay, Theo, Pip\t41F, 40M, 3F\tPip - Dumbo; May - Belle\tTheo - peanuts\n8590\tOkafor\tSam\t29M\tStar Wars\tNo').rows.map(r => ({ ...r, group: 'Kids exchange' })));
+  t.fish.groups[0].gifts.push({ id: newId(), x: 'Mini cups', qty: 3, done: true }, { id: newId(), x: 'Candy bags', qty: 3, done: false }); t.fish.cabins[1].done = true;
+  return t;
+}
+
+// New versions: the page is served from the phone first, so look for a newer one and offer it.
+async function checkVersion() {
+  try { const r = await fetch('js/core.js?fresh=' + Date.now(), { cache: 'no-store' }), v = /VERSION = '([^']+)'/.exec(await r.text()); if (v && v[1] !== VERSION) { const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); $('#update').hidden = false; } } catch (e) {}
+}
+
+S = load();
+if (!trip() || trip().id !== S.cur) S.cur = (trip() || {}).id || '';
+if (TABS.includes(location.hash.slice(1))) S.tab = location.hash.slice(1); else if (trip() && liveDay(trip()) >= 0) S.tab = 'today';
+draw();
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+checkVersion();

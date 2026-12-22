@@ -1,0 +1,15 @@
+{
+  "name": "Skipper Tripper v2",
+  "short_name": "Skipper v2",
+  "description": "Plan a trip, run the day, and know what it cost.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12365f",
+  "theme_color": "#12365f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

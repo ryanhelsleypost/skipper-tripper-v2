@@ -1,0 +1,149 @@
+// The four main screens. Each returns HTML; draw() puts the current one on the page.
+let look = null, filter = '', moneyView = 'costs', drawnOn = '';
+
+const WAVE = '<path fill="#1d5c94" d="M0 66q40-14 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0V96H0z"/><path fill="#2f86c4" d="M0 80q40-12 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0V96H0z"/>';
+const ART = {
+  ship: '<circle cx="480" cy="34" r="20" fill="#ffc83d"/><path fill="#fff" d="M236 38h120l10 14H226z"/><path fill="#dbe8f4" d="M256 26h84v12h-84z"/><path fill="#d8412f" d="M276 8h14l3 18h-18zM308 8h14l3 18h-18z"/><path fill="#0a2340" d="M206 52h196l-20 30H226z"/><path stroke="#ffc83d" stroke-width="3" d="M213 60h184"/>' + WAVE,
+  park: '<g stroke="#ffc83d" stroke-width="3" fill="none"><circle cx="478" cy="44" r="34"/><path d="M478 10v68M444 44h68M454 20l48 48M502 20l-48 48M478 44l-18 52M478 44l18 52"/></g><path d="M40 96C90 96 100 26 142 26s40 58 84 58 44-44 82-44 42 56 92 56" fill="none" stroke="#fff" stroke-width="5"/><path stroke="#6fa3d3" stroke-width="3" d="M112 48v48M142 28v68M172 48v48M280 50v46M308 42v54M336 54v42"/><path fill="#d8412f" d="M124 14h13v12h-13zM141 12h13v12h-13z"/>',
+  city: '<circle cx="180" cy="26" r="16" fill="#ffc83d"/><path fill="#1d5c94" d="M0 60h50V40h46v20h60V30h44v30h60V44h50v16h50V28h46v32h60V42h54v18h120v36H0z"/><path fill="#2f86c4" d="M20 96V66h50v30zM100 96V52h40v44zM230 96V34h16V20h6V6h4v14h6v14h16v62zM330 96V58h48v38zM420 96V46l22-14 22 14v50zM520 96V62h60v34z"/><path stroke="#ffe08a" stroke-width="4" stroke-dasharray="4 7" d="M112 60v32M126 60v32M242 44v48M262 44v48M345 66v26M362 66v26M436 54v38M450 54v38M540 70v22M560 70v22"/>',
+};
+const TABS = ['plan', 'show', 'today', 'money', 'fish'];
+
+function draw() {
+  drawnOn = today_();
+  const t = trip();
+  $('#nav').hidden = !t; $('#hd').className = t ? '' : 'none';
+  if (!t) {
+    $('#tn').textContent = 'Where to?'; $('#ts').textContent = 'Plan it, run it, and know what it cost.'; $('#art').innerHTML = ART.ship;
+    $('#m').innerHTML = `<section style="display:grid;gap:12px"><h2>No trips yet</h2><p>A new trip asks for a type, a name, dates and who's going. You add flights, parks or a cruise only if you need them.</p><button class="go" data-a="sheet" data-v="newTrip">Start a trip</button><button class="alt" data-a="sample">Look around with a sample trip</button><button class="txt" data-a="sheet" data-v="backup">Restore from a backup</button></section>`;
+    return;
+  }
+  if (!TABS.includes(S.tab) || (S.tab === 'fish' && !t.parts.fish)) S.tab = 'plan';
+  document.querySelectorAll('nav button').forEach(b => { const on = b.dataset.v === S.tab || (S.tab === 'fish' && b.dataset.v === 'plan'); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  const i = liveDay(t), w = dayDiff(t.start, today_());
+  $('#tn').textContent = t.name;
+  $('#ts').textContent = fmt(t.start, { month: 'short', day: 'numeric' }) + ' to ' + fmt(endOf(t), { month: 'short', day: 'numeric' }) + (i >= 0 ? `, day ${i + 1} of ${t.days.length}` : w > 0 ? `, ${plural(w, 'day')} to go` : ', finished');
+  $('#art').innerHTML = t.parts.parks ? ART.park : t.parts.cruise ? ART.ship : ART.city;
+  $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: vMoney, fish: vFish }[S.tab](t);
+}
+
+// ── Plan ──
+function partNote(t, k) {
+  if (k === 'fish') { const c = t.fish.cabins; return c.length ? `${c.filter(x => x.done).length} of ${c.length} delivered` : 'no cabins'; }
+  const l = t.parts[k]; return l.length ? `${l.filter(x => x.ok).length} of ${l.length}` : 'empty';
+}
+function hoursNote(d) {
+  if (!d.hours) return '<span class="warn">Park hours not checked yet</span>';
+  const a = d.checked ? dayDiff(today_(), d.checked) : 99;
+  return a > 14 ? `<span class="warn">${E(d.hours)}, checked ${plural(a, 'day')} ago. Check again</span>` : `<span class="dim">${E(d.hours)}, checked ${a < 1 ? 'today' : a === 1 ? 'yesterday' : a + ' days ago'}</span>`;
+}
+function vPlan(t) {
+  const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks');
+  return `<section><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>
+    <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') || '<p class="dim">Nothing yet. Add only what this trip needs.</p>'}</div></section>
+  <section><div class="row"><h2 class="f">Days</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><ul class="days">${t.days.map((d, i) => {
+    const s = dateOf(t, i), all = dayAll(t, d), ll = all.filter(x => x.kind === 'll').length, o = all.length - ll;
+    const bits = [o ? plural(o, 'plan') : ll ? '' : 'Nothing planned', ll ? ll + ' Lightning Lane' : ''].filter(Boolean).join(', ');
+    return `<li class="${i === n ? 'now' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}"><span class="dt">${fmt(s, { weekday: 'short' })}<b>${toDate(s).getDate()}</b></span><span class="f"><h3>${E(d.title)}</h3><span class="dim">${bits}</span>${d.park ? '<br>' + hoursNote(d) : ''}</span></button></li>`;
+  }).join('')}</ul></section>`;
+}
+
+// ── Run of show ──
+const LL_NOTE = { got: 'booked', missed: "didn't get it" };
+function showRows(t, d) {
+  const l = dayAll(t, d).map(x => ({ t: x.t, kind: x.kind, x: x.x, done: x.done, id: x.id, budget: x.budget ?? null, spent: wasLogged(t, x.id) ? spentOn(t, x.id) : null,
+    note: x.part ? PARTS[x.part].name + (x.ok ? ', ' + PARTS[x.part].ok : '') : x.kind === 'll' ? 'Lightning Lane, ' + (LL_NOTE[x.ll] || 'wished for') : '',
+    warn: x.part && !x.ok ? `Not ${PARTS[x.part].ok} yet` : '' }));
+  if (d.park) {
+    const h = d.hours.split(/\s+to\s+|\s*[-–]\s*/i), o = to24(h[0]), c = to24(h[1]);
+    if (o) l.push({ t: o, kind: 'park', x: d.park + ' opens', html: hoursNote(d) });
+    if (c) l.push({ t: c > o ? c : '23:59', label: clock(c), kind: 'park', x: d.park + ' closes' });
+    if (!o) l.push({ t: '', kind: 'park', x: d.park + ' hours', html: hoursNote(d) });
+  }
+  dayExps(t, d).filter(e => !e.item).forEach(e => l.push({ t: '', kind: 'spent', x: expName(t, e), note: 'Expense', spent: e.amt }));
+  return l.filter(x => !filter || x.kind === filter).sort(byTime);
+}
+function vShow(t) {
+  const n = liveDay(t), filters = [['', 'Everything'], ['meal', 'Meals'], ...(t.parts.parks ? [['ll', 'Lightning Lane']] : []), ['travel', 'Travel']];
+  return `<section><div class="row"><h2 class="f">Run of show</h2>${n >= 0 ? '<button class="txt" data-a="jump">Jump to today</button>' : ''}</div>
+  <div class="wrap">${filters.map(([k, l]) => `<button class="${filter === k ? 'go' : 'alt'}" style="font-size:15px" data-a="filter" data-v="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
+  ${t.days.map((d, i) => {
+    const rows = showRows(t, d), plan = sum(d.items, x => x.kind === 'meal' ? x.budget : 0), spent = sum(dayExps(t, d), e => e.amt), dt = fmt(dateOf(t, i), { weekday: 'short', month: 'short', day: 'numeric' });
+    return `<div class="dh ${i === n ? 'on' : ''}" id="day${i}"><div class="f"><b>${dt}${/^Day \d+$/.test(d.title) ? '' : ', ' + E(d.title)}</b><small>Day ${i + 1}${i === n ? ', today' : ''}${plan ? `, meals ${$0(plan)} planned` : ''}${spent ? `, ${$0(spent)} spent` : ''}</small></div><button data-a="day" data-v="${E(d.id)}" aria-label="Add to ${dt}">Add</button></div>
+    ${rows.map(x => `<button class="sr k-${E(x.kind || 'plan')} ${x.done ? 'done' : ''}" ${x.id ? `data-a="edit" data-v="${E(x.id)}"` : `data-a="${x.kind === 'park' ? 'day' : 'endDay'}" data-v="${E(d.id)}"`}><time>${x.label || (x.t ? clock(x.t) : x.kind === 'spent' ? '' : 'Any time')}</time><span class="ln"></span>
+      <span><b>${E(x.x)}</b>${x.html || ''}${x.note ? `<em>${E(x.note)}</em> ` : ''}${x.warn ? `<span class="warn">${E(x.warn)}</span>` : ''}${x.budget != null && x.spent != null ? `<em>${$c(x.spent)} spent of ${$c(x.budget)}</em>` : ''}</span>
+      <span style="text-align:right">${x.budget != null ? balance(x.budget, x.spent || 0, 'b') + `<em>${x.budget >= (x.spent || 0) ? 'left' : 'over'}</em>` : x.spent != null ? `<b>${$c(x.spent)}</b><em>spent</em>` : ''}</span></button>`).join('') || `<p class="dim" style="padding:14px 0">${filter ? 'None this day.' : 'Wide open.'}</p>`}`;
+  }).join('')}</section>`;
+}
+
+// ── Today ──
+function itemRow(t, x, extra = '') {
+  const under = x.kind === 'll' ? '<span class="dim">Lightning Lane' + (x.ll ? ', ' + LL_NOTE[x.ll] : '') + '</span>'
+    : x.kind === 'meal' ? `<span class="dim">${x.budget != null ? balance(x.budget, spentOn(t, x.id)) + (spentOn(t, x.id) > x.budget ? ' over' : ' left') : wasLogged(t, x.id) ? $c(spentOn(t, x.id)) + ' spent' : 'No budget'}</span>`
+    : x.part ? `<span class="${x.ok ? 'dim' : 'warn'}">${x.ok ? '' : 'Not '}${PARTS[x.part].ok}${x.ok ? '' : ' yet'}</span>` : '';
+  return `<li class="it ${x.done ? 'done' : ''}"><button class="ck" data-a="done" data-v="${E(x.id)}" aria-pressed="${x.done}" aria-label="Done: ${E(x.x)}"><i>${x.done ? '✓' : ''}</i></button><time>${clock(x.t)}</time><span class="f">${E(x.x)}${under ? '<br>' + under : ''}</span>${extra}</li>`;
+}
+function stillOpen(t) {
+  const out = [];
+  Object.keys(PARTS).forEach(k => {
+    const l = t.parts[k]; if (!l || k === 'parks') return;
+    if (k === 'fish') { const g = t.fish.groups.flatMap(g => g.gifts).filter(x => !x.done).length; if (!t.fish.cabins.length) out.push(['tab', 'fish', 'Fish Extender: no cabins yet']); else if (g) out.push(['tab', 'fish', `Fish Extender: ${plural(g, 'gift')} to get ready`]); return; }
+    const u = l.filter(x => !x.ok).length;
+    if (!l.length) out.push(['part', k, PARTS[k].name + ': nothing added yet']); else if (u) out.push(['part', k, `${PARTS[k].name}: ${u} not ${PARTS[k].ok}`]);
+  });
+  const hrs = t.days.filter(d => d.park && !d.hours); if (hrs.length) out.push(['day', hrs[0].id, plural(hrs.length, 'park day') + ' without hours']);
+  const empty = t.days.filter(d => !dayAll(t, d).length); if (empty.length) out.push(['day', empty[0].id, plural(empty.length, 'day') + ' wide open']);
+  const blank = t.costs.filter(c => costPlan(t, c) == null).length; if (blank) out.push(['tab', 'money', plural(blank, 'cost') + ' still blank']);
+  return out;
+}
+function vToday(t) {
+  const live = liveDay(t), i = look != null ? Math.min(look, t.days.length - 1) : live;
+  if (i < 0) {
+    const w = dayDiff(t.start, today_());
+    if (w < 0) return `<section><h2>Trip finished</h2><p style="margin:8px 0 14px">You logged ${$c(sum(t.exps, e => e.amt))} on the trip. Your next trip can use these meal amounts as a starting point.</p><div class="g" style="display:grid;gap:10px"><button class="go" data-a="tab" data-v="money">See the money</button><button class="alt" data-a="look" data-v="0">Look back at day 1</button></div></section>`;
+    const open = stillOpen(t);
+    return `<section class="nowb"><p>Until you leave</p><h2>${plural(w, 'day')}</h2><p>This turns into Now and Next once the trip starts.</p><button class="go" data-a="look" data-v="0">Preview day 1</button></section>
+    <section><div class="row"><h2>Still open</h2></div><ul class="days">${open.map(x => `<li><button class="day" data-a="${x[0]}" data-v="${E(x[1])}"><span class="f">${E(x[2])}</span><span class="txt">Open</span></button></li>`).join('') || '<li class="it">Everything is set.</li>'}</ul></section>`;
+  }
+  const d = t.days[i], all = dayAll(t, d), list = all.filter(x => x.meal !== 's' && x.ll !== 'missed'), open = list.filter(x => !x.done), done = list.length - open.length, ex = dayExps(t, d);
+  const arrow = (to, sign, label, ok) => `<button class="alt" data-a="look" data-v="${to}" ${ok ? '' : 'disabled style="opacity:.35"'} aria-label="${label}">${sign}</button>`;
+  const fish = t.parts.fish && t.fish.cabins.length;
+  return `<section><div class="row">${arrow(i - 1, '‹', 'Previous day', i > 0)}<div class="f" style="text-align:center"><h3>${E(d.title)}</h3><span class="dim">${fmt(dateOf(t, i), { weekday: 'long', month: 'short', day: 'numeric' })}${i === live ? ', today' : ''}</span></div>${arrow(i + 1, '›', 'Next day', i < t.days.length - 1)}</div>
+  <div class="nowb">${open[0] ? `<p>Now, ${open[0].t ? clock(open[0].t) : 'any time'}</p><h2>${E(open[0].x)}</h2><p>${open[1] ? 'Next: ' + E(open[1].x) + (open[1].t ? ', ' + clock(open[1].t) : '') : 'Last thing today'}</p><button class="go" data-a="done" data-v="${E(open[0].id)}">Done</button>`
+    : list.length ? `<h2>All done</h2><p>That was everything on the list.</p><button class="go" data-a="endDay" data-v="${E(d.id)}">Wrap up the day</button>`
+    : `<h2>Nothing planned</h2><p>Leave it open, or add something.</p><button class="go" data-a="day" data-v="${E(d.id)}">Add a plan</button>`}</div>
+  ${list.length ? `<div class="bar" role="img" aria-label="${done} of ${list.length} done"><i style="width:${done / list.length * 100}%"></i></div>` : ''}</section>
+  <section><div class="row"><h2 class="f">Log an expense</h2><b>${$c(sum(ex, e => e.amt))} today</b></div>${expenseForm(t, d)}</section>
+  ${fish ? `<section><button class="day alt" style="padding:12px 14px;border-radius:14px" data-a="tab" data-v="fish"><span class="f"><h3>Fish Extender</h3><span class="dim">${partNote(t, 'fish')}</span></span><span class="txt">Open</span></button></section>` : ''}
+  <section><div class="row"><h2 class="f">The day</h2><button class="txt" data-a="day" data-v="${E(d.id)}">Edit</button><button class="alt" data-a="endDay" data-v="${E(d.id)}">End day</button></div><ul>${all.map(x => itemRow(t, x)).join('') || '<li class="dim">Nothing on the list.</li>'}</ul></section>`;
+}
+function expenseForm(t, d) {
+  const meals = d.items.filter(x => x.kind === 'meal').sort(byTime), next = meals.find(x => x.meal !== 's' && !wasLogged(t, x.id));
+  const opts = [
+    ...meals.map(x => ['i:' + x.id, E(x.x) + (x.budget != null ? ' ' + balance(x.budget, spentOn(t, x.id)) : '')]),
+    ...t.costs.filter(c => c.onTrip && c.calc !== 'meals' && c.name !== 'Other').map(c => { const p = costPlan(t, c); return ['c:' + c.id, E(c.name) + (p != null ? ' ' + balance(p, costSpent(t, c)) : '')]; }),
+    ['food', 'Other food'], ['other', 'Something else'],
+  ];
+  return `<form data-f="expense" data-v="${E(d.id)}" style="display:grid;gap:10px">${radios('what', opts, next ? 'i:' + next.id : opts[0][0])}<div class="sp"><input id="xa" name="amt" inputmode="decimal" placeholder="$" aria-label="Amount" autocomplete="off" required><input id="xn" name="note" placeholder="Note, optional" aria-label="Note" maxlength="60"><button class="go">Log it</button></div></form>`;
+}
+
+// ── Money ──
+function vMoney(t) {
+  const rows = t.costs.map(c => ({ c, plan: costPlan(t, c), spent: costSpent(t, c) })), ahead = rows.filter(r => !r.c.onTrip), aside = rows.filter(r => r.c.onTrip);
+  const blank = rows.filter(r => r.plan == null).length, setAside = sum(aside, r => r.plan), logged = sum(t.exps, e => e.amt);
+  const seg = `<div class="seg">${[['costs', 'Costs'], ['exps', 'Expenses']].map(([k, l]) => `<button class="${moneyView === k ? 'go' : 'alt'}" data-a="moneyView" data-v="${k}" aria-pressed="${moneyView === k}">${l}</button>`).join('')}</div>`;
+  if (moneyView === 'exps') {
+    const head = n => `<thead><tr><th scope="col">${n}</th><th scope="col">Budgeted</th><th scope="col">Actual</th><th scope="col">Diff</th></tr></thead>`;
+    const tr = (n, p, a, c) => `<tr class="${c || ''}"><th scope="row">${E(n)}</th><td>${p == null ? '' : $c(p)}</td><td>${$c(a)}</td><td>${p == null ? '' : balance(p, a)}</td></tr>`;
+    return seg + `<section><table class="bt">${head('Whole trip')}<tbody>${tr('Total', setAside, logged, 'tot')}${aside.map(r => tr(r.c.name, r.plan ?? (r.spent ? 0 : null), r.spent)).join('')}</tbody></table><p class="dim" style="margin-top:10px"><span class="left">($20)</span> is money left. <span class="over">$10</span> is over budget.</p></section>
+    <section><div class="row"><h2 class="f">Day by day</h2><button class="txt" data-a="tab" data-v="today">Log one</button></div>${t.days.map((d, i) => {
+      const loose = dayExps(t, d).filter(e => !e.item), meals = d.items.filter(x => x.kind === 'meal' && (x.budget != null || wasLogged(t, x.id))).sort(byTime);
+      return meals.length || loose.length ? `<table class="bt" style="margin-bottom:22px">${head(fmt(dateOf(t, i), { weekday: 'short', month: 'short', day: 'numeric' }))}<tbody>${meals.map(x => tr(x.x, x.budget, spentOn(t, x.id))).join('')}${loose.map(e => tr(expName(t, e), null, e.amt)).join('')}</tbody></table>` : '';
+    }).join('') || '<p class="dim">Nothing budgeted or logged yet.</p>'}</section>`;
+  }
+  const line = ({ c, plan }) => `<button class="mo" data-a="cost" data-v="${E(c.id)}"><span class="row"><b class="f">${E(c.name)}</b>${plan == null ? `<span class="txt">${c.calc === 'meals' ? 'Plan meals' : c.calc ? 'Set nights' : 'Add cost'}</span>` : `<b>${$c(plan)}</b>`}</span><span class="dim">${plan == null ? 'Blank until you know it' : c.calc === 'meals' ? 'Added up from the meals on each day' : c.calc ? `Worked out from ${plural(t.nights, 'night')}` : c.onTrip ? 'Your budget' : (c.guess ? 'Your guess' : 'Booked price') + (c.paid ? ', paid' : ', not paid yet')}</span></button>`;
+  return seg + `<section><div class="sum">${[[sum(ahead, r => r.c.paid ? r.plan : 0), 'Paid'], [sum(ahead, r => r.c.paid ? 0 : r.plan), 'Still to pay'], [setAside, 'Set aside']].map(([n, l]) => `<div><b>${$0(n)}</b><span class="dim">${l}</span></div>`).join('')}</div>
+    ${blank ? `<p class="warn" style="margin-top:10px">${plural(blank, 'cost')} ${blank === 1 ? 'is' : 'are'} blank and not in these totals.</p>` : ''}</section>
+  <section><div class="row"><h2 class="f">Pay ahead</h2><button class="txt" data-a="cost" data-v="">Add a cost</button></div>${ahead.map(line).join('') || '<p class="dim">Nothing yet.</p>'}</section>
+  <section><div class="row"><h2>Set aside for the trip</h2></div><p class="dim">Expenses you log count against these.</p>${aside.map(line).join('')}</section>`;
+}
