@@ -8,10 +8,11 @@ const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 const FIELDS_OF = {
   T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat'],
   P: ['on'],                                                                    // part of the trip switched on
-  D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'park', 'hours', 'checked', 'n'],
+  D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'eeh', 'eehT', 'eehE', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
-  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'n'],                  // a flight, hotel, packing... line
-  C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'n'],
+  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'stay', 'n'],                  // a flight, hotel, packing... line
+  C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'due', 'n'],
+  Y: ['cost', 'amt', 'on', 'note', 'n'],                                          // a payment toward a cost
   E: ['day', 'cost', 'amt', 'note', 'item', 'n'],
   G: ['name', 'who', 'n'], F: ['group', 'x', 'qty', 'done', 'n'],
   B: ['group', 'room', 'spot', 'family', 'celebrating', 'notes', 'done', 'people', 'n'],
@@ -33,7 +34,7 @@ function flatten(trips) {
     put(t, 'T', 't', t);
     t.days.forEach(d => { put(t, 'D', d.id, ordered(d)); d.items.forEach(x => put(t, 'I', x.id, { ...ordered(x), day: d.id })); });
     Object.keys(t.parts).forEach(k => { put(t, 'P', k, { on: 1 }); t.parts[k].forEach(x => put(t, 'L', x.id, { ...ordered(x), part: k })); });
-    t.costs.forEach(c => put(t, 'C', c.id, ordered(c))); t.exps.forEach(e => put(t, 'E', e.id, ordered(e)));
+    t.costs.forEach(c => put(t, 'C', c.id, ordered(c))); t.exps.forEach(e => put(t, 'E', e.id, ordered(e))); t.pays.forEach(p => put(t, 'Y', p.id, ordered(p)));
     t.fish.groups.forEach(g => { put(t, 'G', g.id, ordered(g)); g.gifts.forEach(x => put(t, 'F', x.id, { ...ordered(x), group: g.id })); });
     t.fish.cabins.forEach(c => put(t, 'B', c.id, ordered(c)));
   });
@@ -52,20 +53,25 @@ function rebuild(shadow) {
     const parts = {}; list('P').filter(p => p.on).forEach(p => { parts[p.id] = list('L').filter(x => x.part === p.id).map(x => ({ ...x, day: dayOk(x.day) ? x.day : '' })); });
     return cleanTrip({ ...b.T[0], id: tid, parts,
       days: b.D.map(d => ({ ...d, items: list('I').filter(x => x.day === d.id || (d.id === last && !dayOk(x.day))) })),
-      costs: list('C'), exps: list('E').map(e => ({ ...e, day: dayOk(e.day) ? e.day : last })),
+      costs: list('C'), pays: list('Y'), exps: list('E').map(e => ({ ...e, day: dayOk(e.day) ? e.day : last })),
       fish: { groups: list('G').map(g => ({ ...g, gifts: list('F').filter(x => x.group === g.id) })), cabins: list('B') } });
   });
 }
+
+// Where reading the shared copy gave a different value than it holds (say, a detail only a newer version understands),
+// that is this version tidying up, not an edit. It's remembered so it isn't sent back over the original.
+let tidied = {};
+function settle() { tidied = {}; Object.entries(flatten(S.trips)).forEach(([p, v]) => { const s = SY.shadow[p]; if (s && s[0] !== v) tidied[p] = v; }); }
 
 // Called on every save: works out which fields changed here and queues them.
 function noteLocal() {
   const flat = flatten(S.trips), keys = keysOf(flat);
   if (!SY.code || SY.fresh) { lastKeys = keys; return; }   // just joined: wait to see what's shared before sending anything
-  const set = (p, v) => { SY.shadow[p] = [v, stamp()]; SY.dirty[p] = 1; };
+  const set = (p, v) => { SY.shadow[p] = [v, stamp()]; SY.dirty[p] = 1; delete tidied[p]; };
   // A field a newer version added is blank here only because this phone hasn't heard about it yet, not because someone
   // cleared it. Sending that blank would wipe what another phone wrote, so it's left out until there's something in it.
   const known = keysOf(SY.shadow), blank = v => ['null', '""', 'false', '[]', '{}'].includes(v);
-  Object.entries(flat).forEach(([p, v]) => { const s = SY.shadow[p]; if (s ? s[0] !== v : !(blank(v) && known.has(p.split('/')[0]))) set(p, v); });
+  Object.entries(flat).forEach(([p, v]) => { const s = SY.shadow[p]; if (s ? s[0] !== v && tidied[p] !== v : !(blank(v) && known.has(p.split('/')[0]))) set(p, v); });
   lastKeys.forEach(k => { if (!keys.has(k)) set(k + '/_gone', '1'); });
   keys.forEach(k => { const g = SY.shadow[k + '/_gone']; if (g && g[0] === '1') set(k + '/_gone', '0'); });   // brought back by Undo
   lastKeys = keys;
@@ -95,7 +101,7 @@ function applyShared(first) {
   const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id));
   S.trips = [...shared, ...keep.filter(t => !ids.has(t.id))];
   if (!S.trips.some(t => t.id === S.cur)) S.cur = (S.trips[0] || {}).id || '';
-  lastKeys = keysOf(flatten(shared)); prev = null;   // Undo would also undo the other phone's change
+  settle(); lastKeys = keysOf(flatten(shared)); prev = null;   // Undo would also undo the other phone's change
   if (!$('#toast button').hidden) $('#toast').hidden = true;
   save(); gentleDraw();
 }
@@ -171,9 +177,9 @@ function stopSharing() { SY = { code: '', shadow: {}, dirty: {}, clock: SY.clock
 // Everything a guest may see. No costs, expenses, budgets or cruise rates ever go in here.
 function guestView(t) {
   const u = (type, id, f) => ((SY.shadow[`${t.id}~${type}~${id}/${f}`] || [])[1]) || 0, parts = {};
-  Object.keys(t.parts).forEach(k => { parts[k] = t.parts[k].map(x => ({ id: x.id, x: x.x, ok: x.ok, day: x.day, t: x.t, done: x.done, who: x.who, f: x.f ? { ...x.f, conf: '', seat: '', notes: '', link: '' } : null, n: x.n, u: u('L', x.id, 'ok') })); });
+  Object.keys(t.parts).forEach(k => { parts[k] = t.parts[k].map(x => ({ id: x.id, x: x.x, ok: x.ok, day: x.day, t: x.t, done: x.done, who: x.who, f: x.f ? { ...x.f, conf: '', seat: '', notes: '', link: '' } : null, stay: x.stay ? { out: x.stay.out, outT: x.stay.outT } : null, n: x.n, u: u('L', x.id, 'ok') })); });
   return { id: t.id, name: t.name, kind: t.kind, start: t.start, adults: t.adults, kids: t.kids, names: t.names, parts, board: t.board, vessel: t.vessel, route: t.route, home: t.home, pat: t.pat,
-    days: t.days.map(d => ({ id: d.id, title: d.title, park: d.park, hours: d.hours, checked: d.checked, hops: d.hops, ship: shipDay(t, d), port: d.port, ashore: d.ashore, aboard: d.aboard, tender: d.tender, night: d.night, n: d.n, items: d.items.map(({ id, t, x, kind, done, meal, ll, res, n }) => ({ id, t, x, kind, done, meal, ll, res, n })) })),
+    days: t.days.map(d => ({ id: d.id, title: d.title, park: d.park, hours: d.hours, checked: d.checked, hops: d.hops, ship: shipDay(t, d), port: d.port, ashore: d.ashore, aboard: d.aboard, tender: d.tender, night: d.night, eeh: d.eeh, eehT: d.eehT, eehE: d.eehE, n: d.n, items: d.items.map(({ id, t, x, kind, done, meal, ll, res, n }) => ({ id, t, x, kind, done, meal, ll, res, n })) })),
     fish: { groups: t.fish.groups.map(g => ({ id: g.id, name: g.name, who: g.who, n: g.n, gifts: g.gifts })), cabins: t.fish.cabins.map(c => ({ ...c, u: u('B', c.id, 'done') })) } };
 }
 function publishSoon() { clearTimeout(viewTimer); viewTimer = setTimeout(publish, 400); }

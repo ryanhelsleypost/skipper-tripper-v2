@@ -31,6 +31,11 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Restoring a backup never loses changes quietly.** If a trip here differs from the file, it says what would be lost and asks. Guests can't restore over their copy.
 - **Costs can carry a note.** Editors only; guests never get it.
 - **A round-trip fare** goes on one flight with "Price is for the round trip" on; the flight back then doesn't count as missing a price.
+- **Pay-ahead costs** can have a due date and part payments (`pays`, their own synced records). Unpaid ones with a date sort first, and turn up under Still open from 30 days out.
+- **Hotels** hold check-in and check-out, room type, confirmation and price (`stay` on the line). Guests get the dates only.
+- **Extended Evening Hours** is a switch on Walt Disney World park days, with typed times. Nothing is assumed about who can go.
+- **Weather** on Today comes from Open-Meteo, up to 15 days ahead. It gets a resort or port and a date, nothing else.
+- **Print and calendar** (`js/out.js`) leave prices out, apart from what's owed on due-date events. Calendar times are floating, so they read as local time everywhere.
 - **Cruise days** hold the port (picked or typed), all ashore and all aboard times, a tender switch and the evening's theme. The ship, route, home port, stateroom and port arrival time are under Cruise. Guests see all of it except the stateroom.
 - **Any day can carry a note.** Editors only.
 - **Ticketed events** (After Hours and parties) are picked on a park day, with a start time and a price for the group, and add up in Event tickets.
@@ -40,20 +45,20 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 
 ## How it's put together
 
-Plain files, no build step. `js/core.js` has the data shape and saving, `js/views.js` the four screens, `js/fish.js` Fish Extender and the sheet reader, `js/sheets.js` the slide-up forms, `js/actions.js` buttons, forms and start-up. Every change goes through `change()`, which saves, redraws and allows undo.
+Plain files, no build step. `js/core.js` has the data shape and saving, `js/views.js` the four screens, `js/fish.js` Fish Extender and the sheet reader, `js/out.js` printing, calendar and weather, `js/sheets.js` the slide-up forms, `js/actions.js` buttons, forms and start-up. Every change goes through `change()`, which saves, redraws and allows undo.
 
 Data is saved in the browser under `skipper-tripper-v2`, with a backup file for moving it.
 
 `js/sync.js` is sync and guests. Editors share an `E-` code and sync every trip, field by field, with a time stamp on each field so the later change wins. Guests use a `G-` code for one trip and get a separate copy with no costs, expenses or budgets in it; they can only send back ticks for packing and deliveries. Data sits in the same Firebase database as the older apps, under `ledgers/st2e-*` and `ledgers/st2g-*`. Sample trips never sync.
 
-**Adding a synced field:** put it in `FIELDS_OF` and `cleanTrip`, with a blank default. A blank in a field a phone has never synced is not sent (`noteLocal`), and trips are read back from the synced copy at start-up (`start`). Without both, a phone updating from an older version wipes the new field everywhere, as build 14 did to cost notes. Cost notes sync as `memo` so that phones still on build 14 can't blank them.
+**Adding a synced field:** put it in `FIELDS_OF` and `cleanTrip`, with a blank default. A blank in a field a phone has never synced is not sent (`noteLocal`), and trips are read back from the synced copy at start-up (`start`). Without both, a phone updating from an older version wipes the new field everywhere, as build 14 did to cost notes. `settle` also remembers values this version merely tidied on arrival, so it never sends those back over details a newer version added. Cost notes sync as `memo` so that phones still on build 14 can't blank them.
 
 **To release:** bump `VERSION` in `js/core.js` and `CACHE` in `sw.js` together, then push to `main`. Open phones offer the update.
 
 ## Still to build
 
 - Personal and emergency info
-- Run of show: drag to reorder, iPhone export
+- Run of show: drag to reorder
 
 On hold: live wait times.
 
