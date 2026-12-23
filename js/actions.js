@@ -9,10 +9,11 @@ const twice = (b, el, warning, fn) => { const k = b.a + b.v; if (armed === k) { 
 
 // Sheets opened from a day or a list go back to it when they're done.
 let behind = null;
-const from = () => { behind = sheet && ['day', 'part'].includes(sheet[0]) ? [...sheet] : null; };
+const from = () => { if (sheet && sheet[0] === 'ride') return; behind = sheet && ['day', 'part'].includes(sheet[0]) ? [...sheet] : null; };
 const finish = () => { const b = behind; behind = null; if (b) open_(...b); else close_(); };
 
 const ACT = {
+  ride: b => { from(); open_('ride', b.v); },
   layout: () => { close_(); oneColumn = !oneColumn; try { localStorage.setItem(KEY + '-layout', oneColumn ? 'one' : ''); } catch (e) {} draw(); },
   tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; from(); open_(b.v); },
   part: b => TRAVEL.includes(b.v) ? go('travel') : open_('part', b.v), day: b => { behind = null; open_('day', b.v); }, edit: b => { from(); const t = trip(), k = TRAVEL.find(k => (t.parts[k] || []).some(x => x.id === b.v)); open_((t.parts.hotel || []).some(x => x.id === b.v) ? 'hotel' : k === 'flight' ? 'flight' : k ? 'ground' : 'edit', b.v); }, ground: b => { from(); open_('ground', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
