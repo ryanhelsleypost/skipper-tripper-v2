@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-23-6';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Valet Parked Rubber Ducky';
+const VERSION = '2026-12-23-7';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Full Name Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
