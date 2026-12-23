@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-23-7';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Full Name Rubber Ducky';
+const VERSION = '2026-12-23-8';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Palo Brunch Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -60,8 +60,8 @@ const PARTS = {
 const canUse = (t, k) => k === 'parks' ? !!resorts(t).length : k === 'fish' ? !!t.parts.cruise && t.kind !== 'other' : true;
 
 // Costs are the plan. These ones are set aside for the trip and expenses count against them; the rest are paid ahead.
-const ON_TRIP = ['Meals and snacks', 'Souvenirs and merch', 'Lightning Lane', 'Excursions', 'Drinks', 'Specialty dining', 'Rides', 'Photos', 'Spa', 'Cash tips', 'Extras', 'Other'];
-const CALC = { 'Meals and snacks': 'meals', 'Crew tips': 'tips', 'Drinks': 'drinks' };
+const ON_TRIP = ['Meals and snacks', 'Souvenirs and merch', 'Lightning Lane', 'Excursions', 'Drinks', 'Specialty dining', 'Palo', 'Rides', 'Photos', 'Spa', 'Cash tips', 'Extras', 'Other'];
+const CALC = { 'Meals and snacks': 'meals', 'Crew tips': 'tips', 'Drinks': 'drinks', 'Palo': 'palo' };
 const MEALS = { b: ['Breakfast', '08:00'], l: ['Lunch', '12:30'], d: ['Dinner', '18:00'], s: ['Snacks', ''] };
 // Meals with no particular restaurant. Several in a day can share one, so lists that show only the name add which meal it is.
 const QUICK = ['Quick service', 'Starbucks'];
@@ -71,7 +71,7 @@ const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: 
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, both: false, dvc: false, stay: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
 const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], pass: '', passEach: null, hops: [], ship: '', port: '', ashore: '', aboard: '', tender: false, night: '', memo: '', eeh: false, eehT: '', eehE: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', memo: '', due: '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], pays: [], fish: { groups: [], cabins: [] }, people: [], names: [], info: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', club: '', conc: false, dvc: false, dvcHome: false, resort: '', pkg: false, checkIn: '', marks: [], ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, drinkKid: 0, palo: null, paloN: null, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], pays: [], fish: { groups: [], cabins: [] }, people: [], names: [], info: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', club: '', conc: false, dvc: false, dvcHome: false, resort: '', pkg: false, checkIn: '', marks: [], ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -214,8 +214,12 @@ function wdwStay(t) {
 const anyDvc = t => (t.parts.hotel || []).some(x => x.dvc);
 const isDvc = (t, x) => !!t.dvc && (x.dvc || (!anyDvc(t) && wdwStay(t) === x));
 // Food on the ship is in the fare, so with no other days there's nothing to budget for meals.
+// Palo is the one meal to plan on a Disney ship: a price each, times however many are going (the adults, unless changed).
+// t.palo is null until it's decided. Zero with no cost line means they're not going, so Money stops asking.
+const paloFor = t => t.paloN ?? t.adults;
+const askPalo = t => t.palo == null && !!t.parts.cruise && places(t).includes('dcl') && !t.costs.some(c => ['Palo', 'Specialty dining'].includes(c.name));
 const noMeals = t => !t.days.some(d => showsMeals(t, d));
-const notMissing = (t, c) => onPoints(t, c) || (c.calc === 'meals' && noMeals(t));
+const notMissing = (t, c) => onPoints(t, c) || c.calc === 'palo' || (c.calc === 'meals' && noMeals(t));
 const onPoints = (t, c) => c.name === 'Hotel' && !!t.dvc && costPlan(t, c) == null && (t.parts.hotel || []).filter(x => x.stay).every(x => isDvc(t, x));
 const takesOver = (t, c) => TRAVEL_COST[c.name] ? (travelSum(t, c) == null ? (c.name === 'Hotel' ? 'your hotels' : 'Travel') : '') : isEvent(c) && eventBudget(t) == null ? 'your park days' : '';
 // A clock time some minutes earlier: ["05:15", days earlier].
@@ -231,7 +235,8 @@ const isLane = c => c.name === 'Lightning Lane';
 const flightTitle = f => [[f.airline.replace(/ (Air Lines|Airlines|Airways|Air)$/, ''), f.num].filter(Boolean).join(' '), f.from && f.to ? `${f.from} to ${f.to}` : f.to ? 'to ' + f.to : f.from ? 'from ' + f.from : ''].filter(Boolean).join(', ') || 'Flight';
 const mealBudget = t => { const l = t.days.flatMap(d => d.items).filter(x => x.kind === 'meal' && x.budget != null); return l.length ? sum(l, x => x.budget) : null; };
 const costPlan = (t, c) => c.calc === 'tips' ? (t.nights ? t.nights * t.tip * people(t) : null)
-  : c.calc === 'drinks' ? (t.nights ? t.nights * t.drink * t.adults : null)
+  : c.calc === 'drinks' ? (t.nights ? t.nights * (t.drink * t.adults + t.drinkKid * t.kids) : null)
+  : c.calc === 'palo' ? (t.palo == null ? null : t.palo * paloFor(t))
   : c.calc === 'meals' ? mealBudget(t) : isLane(c) ? laneBudget(t) ?? c.plan : isExc(c) ? excBudget(t) ?? c.plan : isEvent(c) ? eventBudget(t) ?? c.plan : TRAVEL_COST[c.name] ? travelSum(t, c) ?? c.plan : c.plan;
 // Paying ahead: part payments, what's left, and when it's due.
 const paysFor = (t, c) => t.pays.filter(p => p.cost === c.id).sort((a, b) => a.on.localeCompare(b.on) || inOrder(a, b));
@@ -290,7 +295,7 @@ function cleanDetails(k, f) {
 }
 function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops anything that isn't the right type
   const str = v => typeof v === 'string' ? v : '', time = v => /^\d\d:\d\d$/.test(v) ? v : '', arr = v => Array.isArray(v) ? v : [], id_ = v => str(v).replace(/[^\w-]/g, '_').slice(0, 40), n = (v, d) => Number.isFinite(v) ? v : d;
-  const out = mkTrip({ id: id_(t.id) || newId(), name: str(t.name) || 'Trip', kind: KINDS[t.kind] || t.kind === 'wdw+dlr' ? t.kind : 'other', start: /^\d{4}-\d\d-\d\d$/.test(t.start) ? t.start : today_(), adults: n(t.adults, 1), kids: n(t.kids, 0), nights: n(t.nights, null), tip: n(t.tip, 16), drink: n(t.drink, 40), names: arr(t.names).map(str).filter(Boolean).slice(0, 30), guest: /^[A-Z2-9]{16}$/.test(t.guest) ? t.guest : '' });
+  const out = mkTrip({ id: id_(t.id) || newId(), name: str(t.name) || 'Trip', kind: KINDS[t.kind] || t.kind === 'wdw+dlr' ? t.kind : 'other', start: /^\d{4}-\d\d-\d\d$/.test(t.start) ? t.start : today_(), adults: n(t.adults, 1), kids: n(t.kids, 0), nights: n(t.nights, null), tip: n(t.tip, 16), drink: n(t.drink, 40), drinkKid: n(t.drinkKid, 0), palo: n(t.palo, null), paloN: n(t.paloN, null), names: arr(t.names).map(str).filter(Boolean).slice(0, 30), guest: /^[A-Z2-9]{16}$/.test(t.guest) ? t.guest : '' });
   // people is the list; names is just the filled-in names from it, which packing, deliveries and guests use
   out.people = arr(t.people).slice(0, 60).map((p, i) => ({ id: id_(p.id) || 'p' + i, name: str(p.name), kid: !!p.kid }));
   if (out.people.length) out.names = namesOf(out.people);

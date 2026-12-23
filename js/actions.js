@@ -17,7 +17,7 @@ const ACT = {
   layout: () => { close_(); oneColumn = !oneColumn; try { localStorage.setItem(KEY + '-layout', oneColumn ? 'one' : ''); } catch (e) {} draw(); },
   tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; from(); open_(b.v); },
   part: b => TRAVEL.includes(b.v) ? go('travel') : open_('part', b.v), day: b => { behind = null; open_('day', b.v); }, edit: b => { from(); const t = trip(), k = TRAVEL.find(k => (t.parts[k] || []).some(x => x.id === b.v)); open_((t.parts.hotel || []).some(x => x.id === b.v) ? 'hotel' : k === 'flight' ? 'flight' : k ? 'ground' : 'edit', b.v); }, ground: b => { from(); open_('ground', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
-  cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && isLane(c) && laneBudget(trip()) != null ? 'lanes' : c && isExc(c) && excBudget(trip()) != null ? 'excs' : c && c.calc === 'meals' ? 'meals' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
+  cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && isLane(c) && laneBudget(trip()) != null ? 'lanes' : c && isExc(c) && excBudget(trip()) != null ? 'excs' : c && c.calc === 'meals' ? 'meals' : c && c.calc === 'palo' ? 'palo' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
   look: b => { look = +b.v; if (S.tab !== 'today') S.tab = 'today'; draw(); }, filter: b => { filter = b.v; draw(); }, moneyView: b => { moneyView = b.v; draw(); },
   jump: () => $('#day' + liveDay(trip())).scrollIntoView({ behavior: calm() }),
   pickTrip: b => { S.cur = b.v; $('#toast').hidden = true; fishGroup = ''; go(liveDay(trip()) >= 0 ? 'today' : 'plan'); },
@@ -63,6 +63,10 @@ const ACT = {
   done: b => { change('', t => { const x = find(t, b.v); x.done = !x.done; }); again(); },
   lineOk: b => { if (asGuest()) return guestTick(b.v, !find(trip(), b.v).ok); change('', t => { const x = find(t, b.v); x.ok = !x.ok; }); again(); },
   delItem: b => { change('Removed', t => { t.days.forEach(d => { d.items = d.items.filter(x => x.id !== b.v); }); Object.keys(t.parts).forEach(k => { t.parts[k] = t.parts[k].filter(x => x.id !== b.v); }); t.exps.forEach(e => { if (e.item === b.v) { e.item = ''; e.note = e.note || 'Meal'; } }); }); finish(); },
+  noPalo: () => {
+    const c = trip().costs.find(c => c.calc === 'palo'); if (c && costSpent(trip(), c)) { toast('You have Palo expenses logged. Move or remove them first.'); return; }
+    change('No Palo. You can add it back in Add costs.', t => { t.costs = t.costs.filter(x => x.calc !== 'palo'); t.palo = 0; t.paloN = null; }); close_();
+  },
   delCost: b => { const t = trip(), n = t.exps.filter(e => e.cost === b.v).length; if (n) { toast(`${plural(n, 'expense')} count${n === 1 ? 's' : ''} against this. Move or remove ${n === 1 ? 'it' : 'them'} first.`); return; } change('Cost removed', t => { t.costs = t.costs.filter(c => c.id !== b.v); t.pays = t.pays.filter(p => p.cost !== b.v); }); close_(); },
   person: b => open_('person', b.v),
   bringInfo: () => { const l = infoElsewhere(trip()); change('Copied for ' + plural(l.length, 'person', 'people'), t => { l.forEach(({ id, from }) => t.info.push({ ...from, id })); }); again(); },
@@ -210,6 +214,12 @@ function saveDay(o, id) {
     });
   });
 }
+// Running totals while you set rates: tips and drinks, and Palo.
+function rateTotal() {
+  const t = trip(), v = k => num(($('#' + k) || {}).value) || 0;
+  if ($('#ptot')) { const a = v('pr') * v('pq'); $('#ptot').textContent = a ? $c(a) + ' in all' : ''; }
+  if ($('#ktot')) { const n = t.nights; $('#ktot').textContent = n ? `For ${plural(n, 'night')}: tips ${$c(n * v('kt') * people(t))} for ${people(t)}, drinks ${$c(n * (v('kd') * t.adults + v('kk') * t.kids))} for ${[plural(t.adults, 'adult'), t.kids && plural(t.kids, 'kid')].filter(Boolean).join(' and ')}.` : 'Set the cruise dates to see totals.'; }
+}
 function mealTotal() { const f = $('#mtot').closest('form'), a = sum(Object.keys(MEALS), k => num(f.elements[k].value)); $('#mtot').textContent = a ? $c(a) + ' a day for the group' : 'Nothing set yet'; }
 // Trips from before people had ids get them now, so info has something to belong to.
 function savePeopleOnce(t) { t.people = t.names.map((name, i) => ({ id: 'p' + i, name, kid: i >= t.adults })); }
@@ -312,7 +322,11 @@ const FORM = {
   costNote: (o, b) => { change('Note saved', t => { t.costs.find(c => c.id === b.v).memo = o.note.trim(); }); close_(); },
   meals: o => { change('Meal amounts saved', t => { t.rates = { ...Object.fromEntries(Object.keys(MEALS).map(k => [k, num(o[k]) || null])), group: true }; if (!dailyRate(t)) t.rates = null; applyRates(t, !!o.reset); if (!t.rates) t.days.forEach(d => { d.items = d.items.filter(x => !(x.auto && x.x === MEALS[x.meal][0] && !wasLogged(t, x.id))); }); }); finish(); },
   ship: o => { change('Cruise details saved', t => { ['vessel', 'route', 'home', 'room'].forEach(k => { t[k] = o[k].trim(); }); t.pat = o.pat; }); finish(); },
-  cruiseCosts: (o, b) => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); const c = t.costs.find(c => c.id === b.v); if (c && !c.onTrip) c.paid = !!o.paid && costPlan(t, c) != null; }); close_(); },
+  cruiseCosts: (o, b) => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; if ('drinkKid' in o) t.drinkKid = num(o.drinkKid) ?? 0; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); const c = t.costs.find(c => c.id === b.v); if (c && !c.onTrip) c.paid = !!o.paid && costPlan(t, c) != null; }); close_(); },
+  palo: o => {
+    const rate = num(o.rate), n = parseInt(o.n) || 1; if (!rate) { toast('Enter a price for each person.'); return; }
+    change('Palo saved', t => { t.palo = rate; t.paloN = n === t.adults ? null : n; if (!t.costs.some(c => c.calc === 'palo')) t.costs.push(mkCost('Palo')); }); close_();
+  },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
   group: (o, b) => { change('Saved', t => { const g = t.fish.groups.find(g => g.id === b.v); g.name = o.name.trim(); if ('who' in o) g.who = o.who; }); close_(); },
   cabin: (o, b, form) => {
@@ -342,7 +356,7 @@ const CHANGE = {
   ahead: el => { const k = el.name, v = el.type === 'checkbox' ? el.checked : el.value; aheadOpen = true; change('', t => { t[k] = k === 'resort' ? (v ? 'y' : 'n') : v; if (k === 'dvc') { if (v) t.pkg = false; else (t.parts.hotel || []).forEach(x => { x.dvc = false; }); } }); setTimeout(again); },
   cost: el => {
     const c = trip().costs.find(c => c.name === el.value);
-    if (el.checked && !c) change('', t => t.costs.push(mkCost(el.value)));
+    if (el.checked && !c) change('', t => { t.costs.push(mkCost(el.value)); if (el.value === 'Palo') t.palo = null; });
     else if (!el.checked && c) { if (c.plan != null || (costPlan(trip(), c) != null && !['tips', 'drinks'].includes(c.calc)) || costSpent(trip(), c)) { el.checked = true; toast('That one has money on it. Open it in Money to remove it.'); return; } change('', t => { t.costs = t.costs.filter(x => x.id !== c.id); }); }
   },
   part: el => { change(PARTS[el.value].name + (el.checked ? ' added' : ' removed'), t => setPart(t, el.value, el.checked)); again(); },
@@ -375,6 +389,7 @@ document.addEventListener('input', e => { const f = e.target.form; if (f && $('#
 document.addEventListener('input', e => {
   const f = e.target.form; if (!f || asGuest()) return;
   if (f.dataset.f === 'meals') mealTotal();
+  if (['palo', 'cruiseCosts'].includes(f.dataset.f)) rateTotal();
   if (f.dataset.f === 'day' && /^(a_|x_f|ev_f|lane$)/.test(e.target.name)) saveDay(Object.fromEntries(new FormData(f)), f.dataset.v);
 });
 // Say so when a note hits its limit, instead of quietly dropping the rest.

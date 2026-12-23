@@ -6,7 +6,7 @@
 const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 
 const FIELDS_OF = {
-  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat', 'club', 'conc', 'dvc', 'dvcHome', 'resort', 'pkg', 'checkIn'],
+  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'drinkKid', 'palo', 'paloN', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat', 'club', 'conc', 'dvc', 'dvcHome', 'resort', 'pkg', 'checkIn'],
   M: ['s'],                                                                     // a planning checklist row ticked or skipped
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'eeh', 'eehT', 'eehE', 'park', 'hours', 'checked', 'n'],

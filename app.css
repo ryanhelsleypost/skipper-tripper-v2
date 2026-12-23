@@ -313,3 +313,4 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 @media (max-width:1350px){.tl.wide:has(dialog[open]) header .col{grid-template-columns:1fr auto}.tl.wide:has(dialog[open]) #cl{grid-column:1/-1}.tl.wide:has(dialog[open]) header .row{grid-column:2}.tl.wide:has(dialog[open]) #tl{display:none}}
 .pm .val{width:auto;min-width:64px;padding:0 5px}.pm .val input:not([readonly]){field-sizing:content;width:auto;min-width:42px;max-width:96px}.pass{overflow-wrap:anywhere}
 @media (max-width:1150px){.wide #cl small{display:none}}
+.pm .val:has(input[readonly]){width:64px;padding:0}
