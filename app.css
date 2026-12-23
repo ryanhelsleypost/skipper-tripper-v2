@@ -285,7 +285,9 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 @media (hover:hover){.cal li:hover{border-color:var(--ink)}}
 
 /* Planning checklist */
-.aheadgo{padding:12px 14px;border-radius:14px;margin-top:12px;width:100%}
+#cl{background:#fff;color:#14375f;font-weight:800;font-size:16px;margin-top:12px;min-height:44px;padding:8px 14px;border-radius:12px;position:relative;z-index:1}#cl small{font-weight:600;font-size:14px;opacity:.85;margin-left:4px}.slim #cl{grid-area:3/1/4/-1}.slim:has(#cl:not([hidden])) .row button{grid-row:1/3}
+.wide header .col{grid-template-columns:1fr auto auto}.wide header .row{grid-column:3}.wide #cl{grid-column:2;grid-row:1/3;align-self:center;margin:0}
+.dvcn{padding:0 4px 8px}label[hidden]{display:none!important}
 .ahead li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.ahead li:last-child{border:0}.ahead .f{min-width:0}.ahead li.mo{padding:16px 0 4px}
 .ahead .mk{background:none;padding:0;min-width:44px;min-height:44px;display:grid;place-items:center;flex:none}
 .ahead i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font:900 15px/1 -apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;background:#667085}.ahead .no i{background:#d92626}.ahead .ok i{background:#15803d}
@@ -293,3 +295,19 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 .ahead .when{display:block;font-size:14px;line-height:1.35}.ahead small{display:block;font-size:14px;line-height:1.35;color:var(--dim)}
 .ahead .f{flex:1}.ahead .top,.ahead .low{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}.ahead .low>span{min-width:0;flex:1}.ahead .cd{flex:none;font-size:15px;padding-top:5px}.ahead .low .txt{flex:none;min-height:40px;padding:0 0 0 8px;font-size:14px}
 .ahead .hot{color:light-dark(#b42318,#ffb4a8)}.ahead .warm{color:light-dark(#8a4b00,#ffc46b)}.ahead .gone{opacity:.75}.ahead .here{background:light-dark(#fff6d6,#3a3216);border-radius:12px}
+/* Room for the checklist button on a big screen, and for the page when a panel is open beside it */
+.wide #art{right:430px;width:440px}.wide #cl,.wide #lay,.wide #trb{white-space:nowrap}
+@media (max-width:1250px){.wide #art{display:none}}
+@media (max-width:1500px){.wide:has(dialog[open]) #art{display:none}}
+@media (max-width:1350px){.wide:has(dialog[open]) .board{grid-template-columns:1fr}.wide:has(dialog[open]) header .col{grid-template-columns:1fr auto}.wide:has(dialog[open]) header .row{grid-column:2}.wide:has(dialog[open]) #cl{grid-column:1/-1;grid-row:3;justify-self:start;margin-top:10px}}
+/* The countdown across the header */
+.tl.wide #art{display:none}.tl.wide header .col{grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center}.tl.wide #cl{grid-column:3}.tl.wide header .row{grid-column:4}.tl.wide #ts{white-space:nowrap}.tl.wide header h1{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tl{list-style:none;margin:0;padding:0;display:flex;grid-column:2;grid-row:1/3;container-type:inline-size;min-width:0}#tl[hidden]{display:none}
+#tl li{flex:1 1 0;min-width:0;text-align:center;position:relative;padding-top:32px;font-size:14px;line-height:1.25}
+#tl li+li::before{content:"";position:absolute;top:19px;left:-50%;width:100%;height:4px;background:#4a9be0}
+#tl i{position:absolute;top:13px;left:calc(50% - 8px);width:16px;height:16px;border-radius:50%;background:#fff;border:4px solid #4a9be0;box-sizing:border-box;z-index:1}
+#tl .go_ i{background:var(--gold);border-color:var(--gold);width:20px;height:20px;top:11px;left:calc(50% - 10px)}#tl .hot i{border-color:#ff6b5e}#tl .warm i{border-color:var(--gold)}
+#tl img{position:absolute;top:-13px;left:calc(50% - 23px);z-index:1}#tl b,#tl button{display:block;font-weight:700;font-size:14px;line-height:1.25}#tl small{display:block;font-size:14px;color:#dce8f6}#tl .hot small{color:#ffb4a8;font-weight:700}#tl .warm small{color:var(--gold)}
+#tl button{background:none;padding:0;min-height:0;margin:0 auto;text-decoration:underline;text-underline-offset:3px}#tl button::after{content:"";position:absolute;inset:0}
+@container (max-width:620px){#tl li:nth-child(5):not(.go_){display:none}}@container (max-width:510px){#tl li:nth-child(4):not(.go_){display:none}}@container (max-width:400px){#tl li:nth-child(3):not(.go_){display:none}}@container (max-width:250px){#tl li{display:none}}
+@media (max-width:1350px){.tl.wide:has(dialog[open]) header .col{grid-template-columns:1fr auto}.tl.wide:has(dialog[open]) #cl{grid-column:1/-1}.tl.wide:has(dialog[open]) header .row{grid-column:2}.tl.wide:has(dialog[open]) #tl{display:none}}

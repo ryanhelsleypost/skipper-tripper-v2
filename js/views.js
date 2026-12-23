@@ -19,6 +19,7 @@ function draw() {
   const t = trip(), wide = isWide();
   document.body.classList.toggle('wide', wide); $('#lay').hidden = !roomy.matches || !t; $('#lay').textContent = wide ? 'One column' : 'Spread out';
   $('#nav').hidden = !t; $('#hd').className = 'none';
+  aheadButton(t); timeline(t);
   if (!t) {
     document.body.classList.remove('guest');
     $('#tn').textContent = 'Where to?'; $('#ts').textContent = 'Plan it, run it, and know what it cost.'; $('#art').innerHTML = ART;
@@ -33,6 +34,7 @@ function draw() {
   $('#ts').textContent = fmt(t.start, { month: 'short', day: 'numeric' }) + ' to ' + fmt(endOf(t), { month: 'short', day: 'numeric' }) + (i >= 0 ? `, day ${i + 1} of ${t.days.length}` : w > 0 ? `, ${plural(w, 'day')} to go` : ', finished');
   $('#art').innerHTML = ART;
   $('#hd').className = S.tab === 'today' && !wide ? 'slim' : '';   // Today keeps the header small so logging an expense fits on one screen
+  aheadButton(t);   // again, now that the screen is settled
   $('#m').dataset.tab = S.tab;
   $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: wide ? t => ['costs', 'exps'].map(k => `<div>${vMoney(t, k)}</div>`).join('') : vMoney, fish: vFish, pack: vPack, travel: vTravel }[S.tab](t);
 }
@@ -60,7 +62,7 @@ function tripCounts(t) {
 function vPlan(t) {
   const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks' && !TRAVEL.includes(k));
   const months = [...new Set([t.start, endOf(t)].map(x => fmt(x, { month: 'long', year: 'numeric' })))];
-  return `${board(t)}${aheadRow(t)}
+  return `${board(t)}
   <section><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>${(l => l.length ? `<div class="sum counts">${l.map(([n, x]) => `<div><b>${n}</b><span class="dim">${x}</span></div>`).join('')}</div>` : '')(tripCounts(t))}
     <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="tab" data-v="travel">Travel <small>${(l => l.length ? l.filter(x => x.ok).length + ' of ' + l.length + ' booked' : 'add details')(TRAVEL.flatMap(k => t.parts[k] || []))}</small></button>${t.guestOf ? '' : `<button data-a="sheet" data-v="info">Personal info <small>${t.info.length ? t.info.length + ' of ' + infoPeople(t).length + ' added' : 'add details'}</small></button>`}<button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day' : 'set amounts'}</small></button></div></section>
   <section class="cal"><div class="row"><h2 class="f">${months.join(' to ')}</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><div class="wk" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<span>${x}</span>`).join('')}</div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => dayCard(t, d, i, i === n)).join('')}</ul></section>`;
@@ -173,12 +175,13 @@ function todo(t) {
     if (k === 'fish') { const g = t.fish.groups.flatMap(g => g.gifts), n = g.filter(x => !x.done).length; add(!!t.fish.cabins.length && !n, 'tab', 'fish', 'Fish Extender', !t.fish.cabins.length ? 'No cabins yet' : n ? plural(n, 'gift') + ' to get ready' : 'Gifts ready'); return; }
     if (k === 'pack' && w > 14) return;                                                                   // too early to nag about
     const u = l.filter(x => !x.ok).length, go = TRAVEL.includes(k);
+    if (k === 'hotel' && t.dvc && u) { const m = ahead(t).find(m => /^dvc(home|any)$/.test(m.id)); if (m && m.state === 'ahead') { add(false, 'ahead', m.id, 'Hotel', 'DVC booking opens ' + fmt(m.day, { month: 'short', day: 'numeric', ...(m.day.slice(0, 4) !== today_().slice(0, 4) && { year: 'numeric' }) })); return; } }
     add(!!l.length && !u, go ? 'tab' : 'part', go ? 'travel' : k, PARTS[k].name, !l.length ? 'Nothing added yet' : u ? `${u === l.length ? (u === 1 ? 'Not' : u === 2 ? 'Neither' : 'None') : u + ' of ' + l.length + ' not'} ${PARTS[k].ok}` : (l.length === 1 ? '' : 'All ') + PARTS[k].ok);
   });
   if (t.parts.cruise) { const u = t.parts.cruise.filter(x => !x.ok).length; if (!cruiseSpan(t)) add(false, 'sheet', 'cruiseCosts', 'Cruise', 'Dates not set'); else if (t.parts.cruise.length) add(!u, 'part', 'cruise', 'Cruise', u ? plural(u, 'item') + ' not booked' : 'All booked'); }
   const hrs = t.days.filter((d, i) => { const w = dayDiff(dateOf(t, i), today_()); return parksOf(d).length && w >= 0 && w <= 60 && [d, ...d.hops].some(p => p.park && !p.checked); }); if (hrs.length) add(false, 'day', hrs[0].id, 'Park hours', plural(hrs.length, 'day') + ' to confirm');
   const empty = t.days.filter(d => !dayAll(t, d).length && typeOf(t, d) !== 'cruise'); if (empty.length) add(false, 'day', empty[0].id, 'Open days', plural(empty.length, 'day') + ' with nothing planned');
-  const blank = t.costs.filter(c => costPlan(t, c) == null).length; if (blank) add(false, 'tab', 'money', 'Prices', plural(blank, 'cost') + ' still blank');
+  const blank = t.costs.filter(c => costPlan(t, c) == null && !onPoints(t, c)).length; if (blank) add(false, 'tab', 'money', 'Prices', plural(blank, 'cost') + ' still blank');
   return out.map(x => ({ ...x, note: x.note.replace(/^./, c => c.toUpperCase()) }));
 }
 // Packing on Today during the trip: while something is unpacked, and in the last two days to pack for home.
@@ -225,7 +228,7 @@ function expenseForm(t, d) {
 // ── Money ──
 function vMoney(t, only) {   // the wide screen shows both halves side by side
   const rows = t.costs.map(c => ({ c, plan: costPlan(t, c), spent: costSpent(t, c) })), ahead = rows.filter(r => !r.c.onTrip), aside = rows.filter(r => r.c.onTrip);
-  const blank = rows.filter(r => r.plan == null).length, setAside = sum(aside, r => r.plan), logged = sum(t.exps, e => e.amt);
+  const blank = rows.filter(r => r.plan == null && !onPoints(t, r.c)).length, setAside = sum(aside, r => r.plan), logged = sum(t.exps, e => e.amt);
   const view = only || moneyView, seg = only ? '' : `<div class="seg">${[['costs', 'Costs'], ['exps', 'Expenses']].map(([k, l]) => `<button class="${moneyView === k ? 'go' : 'alt'}" data-a="moneyView" data-v="${k}" aria-pressed="${moneyView === k}">${l}</button>`).join('')}</div>`;
   if (view === 'exps') {
     const head = n => `<thead><tr><th scope="col">${n}</th><th scope="col">Budgeted</th><th scope="col">Actual</th><th scope="col">Diff</th></tr></thead>`;
@@ -240,7 +243,7 @@ function vMoney(t, only) {   // the wide screen shows both halves side by side
   const due = c => c.due && !c.onTrip && !isPaid(t, c) ? `<span class="${dayDiff(c.due, today_()) < 0 ? 'warn' : 'dim'}" style="display:block">${dueText(c)}</span>` : '';
   // Unpaid costs with a date come first, soonest at the top.
   const rank = r => r.c.due && !isPaid(t, r.c) ? r.c.due : '9'; ahead.sort((a, b) => rank(a).localeCompare(rank(b)));
-  const line = ({ c, plan }) => `<button class="mo" data-a="cost" data-v="${E(c.id)}"><span class="row"><b class="f">${E(c.name)}</b>${plan == null ? `<span class="txt">${c.calc === 'meals' ? 'Plan meals' : c.calc ? 'Set dates' : 'Add cost'}</span>` : `<b>${$c(plan)}</b>`}</span><span class="dim">${plan == null ? 'Blank until you know it' : c.calc === 'meals' ? 'Added up from the meals on each day' : isLane(c) && laneBudget(t) != null ? 'Added up from your park days' : isExc(c) && excBudget(t) != null ? 'Added up from your cruise days' : (TRAVEL_COST[c.name] && travelSum(t, c) != null) || (isEvent(c) && eventBudget(t) != null) ? 'Added up from ' + (isEvent(c) ? 'your park days' : c.name === 'Hotel' ? 'your hotels' : 'Travel') + (n => n ? `, ${n} without a price` : '')(unpriced(t, c)) + (c.onTrip ? '' : payState(c)) : c.calc ? `Worked out from ${plural(t.nights, 'night')}` : c.onTrip ? 'Your budget' : (c.guess ? 'Your guess' : 'Booked price') + payState(c)}</span>${due(c)}${c.memo ? `<span class="cn">${E(c.memo)}</span>` : ''}</button>`;
+  const line = ({ c, plan }) => `<button class="mo" data-a="cost" data-v="${E(c.id)}"><span class="row"><b class="f">${E(c.name)}</b>${onPoints(t, c) ? '<b>Points</b>' : plan == null ? `<span class="txt">${c.calc === 'meals' ? 'Plan meals' : c.calc ? 'Set dates' : 'Add cost'}</span>` : `<b>${$c(plan)}</b>`}</span><span class="dim">${onPoints(t, c) ? 'Paid with DVC points' : plan == null ? 'Blank until you know it' : c.calc === 'meals' ? 'Added up from the meals on each day' : isLane(c) && laneBudget(t) != null ? 'Added up from your park days' : isExc(c) && excBudget(t) != null ? 'Added up from your cruise days' : (TRAVEL_COST[c.name] && travelSum(t, c) != null) || (isEvent(c) && eventBudget(t) != null) ? 'Added up from ' + (isEvent(c) ? 'your park days' : c.name === 'Hotel' ? 'your hotels' : 'Travel') + (n => n ? `, ${n} without a price` : '')(unpriced(t, c)) + (c.onTrip ? '' : payState(c)) : c.calc ? `Worked out from ${plural(t.nights, 'night')}` : c.onTrip ? 'Your budget' : (c.guess ? 'Your guess' : 'Booked price') + payState(c)}</span>${due(c)}${c.memo ? `<span class="cn">${E(c.memo)}</span>` : ''}</button>`;
   return seg + `<section><div class="sum">${[[sum(ahead, r => paidSoFar(t, r.c)), 'Paid'], [sum(ahead, r => owed(t, r.c)), 'Still to pay'], [setAside, 'Set aside']].map(([n, l]) => `<div><b>${$0(n)}</b><span class="dim">${l}</span></div>`).join('')}</div>
     ${blank ? `<p class="warn" style="margin-top:10px">${plural(blank, 'cost')} ${blank === 1 ? 'is' : 'are'} blank and not in these totals.</p>` : ''}</section>
   <section><div class="row"><h2 class="f">Pay ahead</h2><button class="txt" data-a="sheet" data-v="addCosts">Add costs</button></div>${(l => l.length ? `<p class="dim">${l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0]} ${l.length > 1 || /s$/.test(l[0]) ? 'use' : 'uses'} the amount you typed until you add a price to a booking or event. Then the total from there takes over, so price every one.</p>` : '')(t.costs.filter(c => c.plan != null && takesOver(t, c)).map(c => E(c.name)))}${ahead.map(line).join('') || '<p class="dim">Nothing yet.</p>'}</section>

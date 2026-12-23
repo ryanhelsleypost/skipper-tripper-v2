@@ -301,6 +301,9 @@ const FORM = {
       if (!t.parts.hotel) setPart(t, 'hotel', true);
       let x = b.v === 'new' ? null : find(t, b.v); if (!x) t.parts.hotel.push(x = mkLine(''));
       Object.assign(x, { x: name || 'Hotel', day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee), stay: { out: o.out, outT: o.outT, room: o.room.trim(), conf: o.conf.trim(), notes: o.notes.trim(), link: o.link.trim() } });
+      if (resorts(t).includes('wdw')) {   // the same DVC choice as in the planning checklist
+        x.dvc = !!o.dvc; if (x.dvc) { t.dvc = true; t.dvcHome = !!o.dvcHome; t.pkg = false; } else if (t.dvc && !anyDvc(t) && wdwStay(t) === x) t.dvc = false;
+      }
       if (x.fee != null && !t.costs.some(c => c.name === 'Hotel')) t.costs.push(mkCost('Hotel'));
     }); finish();
   },
@@ -334,7 +337,7 @@ function lostBy(t) {
 }
 
 const CHANGE = {
-  ahead: el => { const k = el.name, v = el.type === 'checkbox' ? el.checked : el.value; aheadOpen = true; change('', t => { t[k] = k === 'resort' ? (v ? 'y' : 'n') : v; if (k === 'dvc' && v) t.pkg = false; }); setTimeout(again); },
+  ahead: el => { const k = el.name, v = el.type === 'checkbox' ? el.checked : el.value; aheadOpen = true; change('', t => { t[k] = k === 'resort' ? (v ? 'y' : 'n') : v; if (k === 'dvc') { if (v) t.pkg = false; else (t.parts.hotel || []).forEach(x => { x.dvc = false; }); } }); setTimeout(again); },
   cost: el => {
     const c = trip().costs.find(c => c.name === el.value);
     if (el.checked && !c) change('', t => t.costs.push(mkCost(el.value)));
@@ -376,6 +379,7 @@ document.addEventListener('input', e => { if (e.target.id === 'pa_' || e.target.
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);
   if (el.name === 'onTrip') $('#ahead').hidden = el.value === '1';
+  if (el.id === 'hdvc') $('#hhome').hidden = !el.checked;
   if (el.id === 'bg') $('#bnl').hidden = el.value !== '+';
   if (el.value === '+' && el.tagName === 'SELECT') {   // "Type it": swap the menu for a text box
     const i = document.createElement('input'); i.name = el.name; i.id = el.id; i.placeholder = el.dataset.ph || 'Restaurant name'; i.maxLength = el.dataset.ph === 'Airport code' ? 3 : 60; i.autocomplete = 'off'; i.setAttribute('aria-label', el.getAttribute('aria-label') || i.placeholder); el.replaceWith(i); i.focus(); return;

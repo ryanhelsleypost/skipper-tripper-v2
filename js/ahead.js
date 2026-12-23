@@ -19,16 +19,12 @@ function monthsBack(s, n) {
 const markOf = (t, id) => (t.marks.find(m => m.id === id) || {}).s || '';
 function setMark(t, id, s) { const m = t.marks.find(m => m.id === id); if (m) m.s = s; else t.marks.push({ id, s }); }
 
-// The day Walt Disney World starts: the one picked, else the hotel stay around the first park day, else that park day.
+// The day Walt Disney World starts: the one picked, else the hotel's check-in, else the first park day.
 function wdwIn(t) {
-  const picked = t.days.findIndex(d => d.id === t.checkIn); if (picked >= 0) return picked;
-  const p = t.days.findIndex(d => parksOf(d).some(x => PARKS.wdw.includes(x) || WATER.includes(x))), at = id => t.days.findIndex(d => d.id === id);
-  const stays = (t.parts.hotel || []).filter(x => x.stay && at(x.day) >= 0).map(x => [at(x.day), at(x.stay.out)]).sort((a, b) => a[0] - b[0]);
-  if (p < 0) return stays.length ? stays[0][0] : 0;
-  const s = stays.filter(([i, j]) => i <= p && (j < 0 || j >= p)).at(-1);
-  return s ? s[0] : p;
+  const at = id => t.days.findIndex(d => d.id === id), picked = at(t.checkIn), s = wdwStay(t);
+  return picked >= 0 ? picked : s ? at(s.day) : Math.max(0, t.days.findIndex(d => parksOf(d).some(x => WDW_PARKS.includes(x))));
 }
-const onProperty = t => t.resort ? t.resort === 'y' : t.dvc || (t.parts.hotel || []).some(x => x.stay);
+const onProperty = t => t.resort ? t.resort === 'y' : t.dvc || !!wdwStay(t);
 
 // Every milestone for the trip, soonest first.
 // kind: open = a booking window; due = a payment, overdue once missed; last = the last day for something, simply gone afterwards; todo = best done by then.
@@ -48,7 +44,7 @@ function ahead(t) {
     const at = dateOf(t, wdwIn(t)), home = onProperty(t), hotel = cost('Hotel'), firstPark = t.days.findIndex(d => parksOf(d).some(x => PARKS.wdw.includes(x)));
     if (t.dvc) {
       const n = t.dvcHome ? 11 : 7, [d, short] = monthsBack(at, n);
-      add(t.dvcHome ? 'dvchome' : 'dvcany', 'open', t.dvcHome ? 'DVC home resort booking' : 'DVC booking at any resort', d, { time: '08:00', until: at, ...site(DVC_SITE), auto: (t.parts.hotel || []).some(x => x.stay && x.ok && x.day === t.days[wdwIn(t)].id) && 'Booked', note: `${n} months before check-in, up to 7 nights at once. Phones open at 9:00 AM ET.${short ? ' Confirm the date on the DVC site.' : ''}` });
+      add(t.dvcHome ? 'dvchome' : 'dvcany', 'open', t.dvcHome ? 'DVC home resort booking' : 'DVC booking at any resort', d, { time: '08:00', until: at, ...site(DVC_SITE), auto: (t.parts.hotel || []).some(x => x.stay && x.ok && isDvc(t, x)) && 'Booked', note: `${n} months before check-in, up to 7 nights at once. Phones open at 9:00 AM ET.${short ? ' Confirm the date on the DVC site.' : ''}` });
       add('dvccancel', 'last', 'Last day to change or cancel DVC', addDays(at, -31), { ...site(DVC_SITE), note: 'After this, points go into a Holding Account.' });
     }
     add('dining', 'open', 'Disney World dining', addDays(at, -60), { time: '06:00', until: end, ...site(WDW_SITE + 'dining/'), note: home ? 'Book your whole stay, up to 10 nights. Tours and extras open too.' : 'For your first day. Each later day opens a day later.' });
@@ -91,15 +87,22 @@ const isLeft = m => ['ahead', 'now', 'late'].includes(m.state);
 // The few that belong in To do right now. Packing and payments with a date in Money are already there.
 const aheadSoon = t => endOf(t) < today_() ? [] : ahead(t).filter(m => isLeft(m) && m.id !== 'pack' && !(m.id === 'passport' && t.kind === 'other' && !t.parts.cruise) && !m.inMoney && (m.kind === 'open' ? m.w <= 14 && m.w >= -7 : m.w <= (m.lead ?? (m.kind === 'due' ? 30 : 14))));
 
-function aheadRow(t) {   // the way in, under the boxes on Plan
-  if (t.guestOf || endOf(t) < today_()) return '';
-  const l = ahead(t).filter(isLeft), n = l.filter(m => m.w <= 30).length, next = l.find(m => m.state !== 'now') || l[0];
-  return `<button class="day alt aheadgo" data-a="ahead"><span class="f"><h3>Planning checklist</h3><span class="dim">${[n && n + ' coming up', next ? `Next: ${E(next.name)}, ${inDays(next).toLowerCase()}` : 'All done'].filter(Boolean).join('. ')}</span></span><span class="txt">Open</span></button>`;
+function aheadButton(t) {   // the way in, in the header on every screen; put away once the trip starts on Today
+  const b = $('#cl'), on = !!t && !t.guestOf && endOf(t) >= today_() && !(S.tab === 'today' && liveDay(t) >= 0); b.hidden = !on; if (!on) return;
+  const n = ahead(t).filter(m => isLeft(m) && m.w <= 30).length; b.innerHTML = `<span aria-hidden="true">✅</span> Planning checklist${n ? ` <small>${n} coming up</small>` : ''}`;
+}
+
+// The countdown in the header on big screens: today, the next few big dates, then the trip. Evenly spaced, not to scale.
+const BIG = { dvchome: 'Book DVC', dvcany: 'Book DVC', flights: 'Flights on sale', cruisepay: 'Pay for cruise', wdwpay: 'Pay for package', cruiseact: 'Cruise activities', dining: 'Dining', cruisein: 'Cruise check-in', lanes: 'Lightning Lane' };
+function timeline(t) {
+  const el = $('#tl'), w = t ? dayDiff(t.start, today_()) : 0, on = !!t && isWide() && !t.guestOf && w > 0; el.hidden = !on; document.body.classList.toggle('tl', on); if (!on) return;
+  const l = ahead(t).filter(m => BIG[m.id] && (m.state === 'late' || (m.state === 'ahead' && m.w < w))), short = s => fmt(s, { month: 'short', day: 'numeric' });
+  el.innerHTML = `<li class="now"><img src="logo.svg" alt="" width="46" height="46"><b>Today</b><small>${short(today_())}</small></li>${l.slice(0, 4).map(m => `<li class="${m.state === 'late' || m.w <= 7 ? 'hot' : m.w <= 30 ? 'warm' : ''}"><i></i><button data-a="ahead" data-v="${m.id}">${BIG[m.id]}</button><small>${inDays(m)}</small></li>`).join('')}<li class="go_"><i></i><b>Trip starts</b><small>${w === 1 ? 'Tomorrow' : 'In ' + w + ' days'}</small></li>`;
 }
 
 let aheadOpen = null;   // whether the choices are unfolded; null means decide by whether any were made
 SHEETS.ahead = () => {
-  const t = trip(), l = ahead(t), left = l.filter(isLeft), rest = l.filter(m => !isLeft(m)), wdw = resorts(t).includes('wdw'), sea = places(t).includes('dcl'), months = left.length > 10;
+  const t = trip(), l = ahead(t), left = l.filter(isLeft), rest = l.filter(m => !isLeft(m)), wdw = resorts(t).includes('wdw'), sea = places(t).includes('dcl'), stay = (t.parts.hotel || []).find(x => isDvc(t, x)), months = left.length > 10;
   const row = m => {
     const tone = m.state === 'late' || m.state === 'now' || (m.state === 'ahead' && m.w <= 7) ? 'hot' : m.w <= 30 ? 'warm' : '', done = m.state === 'done', name = E(m.name);
     const when = isLeft(m) ? inDays(m) : m.state === 'done' ? 'Done' : m.state === 'skip' ? 'Skipped' : 'Passed';
@@ -110,7 +113,7 @@ SHEETS.ahead = () => {
   let last = ''; const list = left.map(m => { const k = fmt(m.day, { month: 'long', year: 'numeric' }), h = months && k !== last ? `<li class="mo"><h3>${k}</h3></li>` : ''; last = k; return h + row(m); }).join('');
   const sw = (k, label, on) => tick(k, label, on, 'data-c="ahead"'), made = t.club || t.conc || t.dvc || t.pkg || t.resort || t.checkIn;
   const picks = `${sea ? `<label>Castaway Club<select name="club" data-c="ahead">${Object.entries(CLUB).map(([k, c]) => `<option value="${k}" ${k === t.club ? 'selected' : ''}>${c[0]}</option>`).join('')}</select></label>${sw('conc', 'Concierge stateroom', t.conc)}` : ''}
-    ${wdw ? `${sw('dvc', 'DVC stay', t.dvc)}${t.dvc ? sw('dvcHome', 'At your home resort', t.dvcHome) : ''}${sw('resort', 'Staying at a Disney World hotel', onProperty(t))}${t.dvc ? '' : sw('pkg', 'Booked as a vacation package', t.pkg)}
+    ${wdw ? `${sw('dvc', 'DVC stay', t.dvc)}${t.dvc ? sw('dvcHome', 'At your home resort', t.dvcHome) + `<p class="dim dvcn">${stay ? `This is ${E(stay.x)} in your hotels.` : 'When you add the hotel, it will come up as DVC.'}</p>` : ''}${sw('resort', 'Staying at a Disney World hotel', onProperty(t))}${t.dvc ? '' : sw('pkg', 'Booked as a vacation package', t.pkg)}
     <label>Disney World check-in<select name="checkIn" data-c="ahead"><option value="">${t.checkIn ? 'Work it out for me' : dayLabel(t, wdwIn(t))}</option>${t.days.map((d, i) => `<option value="${E(d.id)}" ${d.id === t.checkIn ? 'selected' : ''}>${dayLabel(t, i)}</option>`).join('')}</select></label>` : ''}`;
   return head('Planning checklist', `<div class="g">${(sea || wdw) ? `<details class="aset" ${aheadOpen ?? !made ? 'open' : ''}><summary>What applies to this trip</summary><div class="g">${picks}</div></details>` : ''}
     ${sea && !cruiseSpan(t) ? '<p class="warn">Set the cruise dates in Edit trip to see cruise dates here.</p>' : ''}

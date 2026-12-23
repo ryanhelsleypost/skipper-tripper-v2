@@ -11,7 +11,7 @@ const FIELDS_OF = {
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'eeh', 'eehT', 'eehE', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
-  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'stay', 'n'],                  // a flight, hotel, packing... line
+  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'stay', 'dvc', 'n'],                  // a flight, hotel, packing... line
   C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'due', 'n'],
   Y: ['cost', 'amt', 'on', 'note', 'n'],                                          // a payment toward a cost
   X: ['dob', 'pass', 'passIss', 'passExp', 'ktn', 'dl', 'ins', 'med', 'c1', 'c1p', 'c2', 'c2p', 'note'],   // a person's documents; never in guestView
