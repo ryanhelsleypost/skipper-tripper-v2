@@ -360,7 +360,7 @@ function lostBy(t) {
 }
 
 const CHANGE = {
-  ahead: el => { const k = el.name, v = el.type === 'checkbox' ? el.checked : el.value; aheadOpen = true; change('', t => { t[k] = k === 'resort' ? (v ? 'y' : 'n') : v; if (k === 'dvc') { if (v) t.pkg = false; else (t.parts.hotel || []).forEach(x => { x.dvc = false; }); } }); setTimeout(again); },
+  ahead: el => { const k = el.name, v = el.type === 'checkbox' ? el.checked : k === 'dvcHome' ? !!el.value : el.value; aheadOpen = true; change('', t => { t[k] = k === 'resort' ? (v ? 'y' : 'n') : v; if (k === 'dvc') { if (v) t.pkg = false; else (t.parts.hotel || []).forEach(x => { x.dvc = false; }); } }); setTimeout(again); },
   cost: el => {
     const c = trip().costs.find(c => c.name === el.value);
     if (el.checked && !c) change('', t => { t.costs.push(mkCost(el.value)); if (el.value === 'Palo') t.palo = null; });

@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-23-9';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Passport Rubber Ducky';
+const VERSION = '2026-12-23-10';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Home Resort Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -219,6 +219,7 @@ const isDvc = (t, x) => !!t.dvc && (x.dvc || (!anyDvc(t) && wdwStay(t) === x));
 const paloFor = t => t.paloN ?? t.adults;
 const askPalo = t => t.palo == null && !!t.parts.cruise && places(t).includes('dcl') && !t.costs.some(c => ['Palo', 'Specialty dining'].includes(c.name));
 const noMeals = t => !t.days.some(d => showsMeals(t, d));
+const quietMeals = t => noMeals(t) && !t.costs.some(c => c.calc === 'meals' && (costPlan(t, c) != null || costSpent(t, c)));
 const notMissing = (t, c) => onPoints(t, c) || c.calc === 'palo' || (c.calc === 'meals' && noMeals(t));
 const onPoints = (t, c) => c.name === 'Hotel' && !!t.dvc && costPlan(t, c) == null && (t.parts.hotel || []).filter(x => x.stay).every(x => isDvc(t, x));
 const takesOver = (t, c) => TRAVEL_COST[c.name] ? (travelSum(t, c) == null ? (c.name === 'Hotel' ? 'your hotels' : 'Travel') : '') : isEvent(c) && eventBudget(t) == null ? 'your park days' : '';

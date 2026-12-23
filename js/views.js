@@ -228,7 +228,7 @@ function expenseForm(t, d) {
 
 // ── Money ──
 function vMoney(t, only) {   // the wide screen shows both halves side by side
-  const rows = t.costs.map(c => ({ c, plan: costPlan(t, c), spent: costSpent(t, c) })), ahead = rows.filter(r => !r.c.onTrip), aside = rows.filter(r => r.c.onTrip && !(r.c.calc === 'meals' && r.plan == null && !r.spent && noMeals(t)));   // no meals line when the ship feeds you
+  const rows = t.costs.map(c => ({ c, plan: costPlan(t, c), spent: costSpent(t, c) })), ahead = rows.filter(r => !r.c.onTrip), aside = rows.filter(r => r.c.onTrip && !(r.c.calc === 'meals' && quietMeals(t)));   // no meals line when the ship feeds you
   const blank = rows.filter(r => r.plan == null && !notMissing(t, r.c)).length, setAside = sum(aside, r => r.plan), logged = sum(t.exps, e => e.amt);
   const view = only || moneyView, seg = only ? '' : `<div class="seg">${[['costs', 'Costs'], ['exps', 'Expenses']].map(([k, l]) => `<button class="${moneyView === k ? 'go' : 'alt'}" data-a="moneyView" data-v="${k}" aria-pressed="${moneyView === k}">${l}</button>`).join('')}</div>`;
   if (view === 'exps') {
