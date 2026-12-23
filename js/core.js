@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-11';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Purple Rubber Ducky';
+const VERSION = '2026-12-22-12';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Khaki Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -33,6 +33,8 @@ const balance = (budget, spent, tag = 'span') => {
   return g >= 0 ? `<${tag} class="left" aria-label="${$c(g)} left">(${$c(g)})</${tag}>` : `<${tag} class="over" aria-label="${$c(-g)} over budget">${$c(-g)}</${tag}>`;
 };
 
+const balanceWord = (budget, spent) => balance(budget, spent) + (Math.round((budget - spent) * 100) >= 0 ? ' left' : ' over');
+
 const KINDS = { wdw: 'Walt Disney World', dlr: 'Disneyland', dcl: 'Disney Cruise', other: 'Somewhere else' };
 const PARKS = { wdw: ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'], dlr: ['Disneyland Park', 'California Adventure'] };
 // A trip can go to more than one place. kind holds the park resorts ('wdw', 'dlr' or 'wdw+dlr'), else 'dcl' or 'other';
@@ -47,7 +49,7 @@ const HOURS_PAGE = { wdw: 'https://disneyworld.disney.go.com/calendars/', dlr: '
 // Optional parts of a trip. `costs` are the money lines a part brings with it (left blank).
 const PARTS = {
   flight: { name: 'Flights', ok: 'booked', hint: 'e.g. LAX to Orlando, seat 12A', costs: ['Flights'] },
-  hotel:  { name: 'Hotel', ok: 'booked', hint: 'e.g. Check in, confirmation number', costs: ['Hotel'] },
+  hotel:  { name: 'Hotel', ok: 'booked', hint: 'e.g. Check in at the resort', costs: ['Hotel'] },
   parks:  { name: 'Park days', costs: ['Park tickets', 'Lightning Lane'] },
   cruise: { name: 'Cruise', ok: 'booked', hint: 'e.g. Port arrival time', costs: ['Cruise fare', 'Crew tips', 'Drinks'] },
   fish:   { name: 'Fish Extender', costs: ['Fish Extender gifts'] },

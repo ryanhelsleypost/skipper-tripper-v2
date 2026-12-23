@@ -28,6 +28,9 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Fish Extender only with a cruise.** It has two views: Deliver (one list in ship order) and Gifts (what to get ready, per group). Pasting a sheet again updates rooms instead of adding them twice.
 - **No import from the old Skipper.** Trips start fresh here.
 
+- **Restoring a backup never loses changes quietly.** If a trip here differs from the file, it says what would be lost and asks. Guests can't restore over their copy.
+- **The logo is our own riverboat with a khaki skipper at the wheel:** `logo.svg`, the header picture (`ART` in `js/views.js`), and a close-up for the icons.
+
 ## How it's put together
 
 Plain files, no build step. `js/core.js` has the data shape and saving, `js/views.js` the four screens, `js/fish.js` Fish Extender and the sheet reader, `js/sheets.js` the slide-up forms, `js/actions.js` buttons, forms and start-up. Every change goes through `change()`, which saves, redraws and allows undo.

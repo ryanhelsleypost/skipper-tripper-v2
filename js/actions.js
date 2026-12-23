@@ -1,5 +1,7 @@
 // What buttons (data-a) and forms (data-f) do, then start-up.
-const go = tab => { close_(); S.tab = tab; look = null; filter = ''; save(); history.replaceState(null, '', '#' + tab); draw(); scrollTo(0, 0); };
+const go = tab => { close_(); S.tab = tab; look = null; filter = ''; save(); history.replaceState(null, '', '#' + tab); draw(); scrollTo(0, 0); toToday(); };
+// Run of show opens at today while the trip is on.
+function toToday() { const t = trip(), i = t && S.tab === 'show' ? liveDay(t) : -1; if (i > 0) $('#day' + i).scrollIntoView({ block: isWide() ? 'nearest' : 'start' }); }
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth';
 let armed = '';
 // First tap warns, second tap does it.
@@ -20,6 +22,11 @@ const ACT = {
   pickTrip: b => { S.cur = b.v; $('#toast').hidden = true; fishGroup = ''; go(liveDay(trip()) >= 0 ? 'today' : 'plan'); },
   undo: () => { if (prev) { S = JSON.parse(prev); prev = null; save(); draw(); if (sheet) try { again(); } catch (e) { close_(); } } $('#toast').hidden = true; },
   update: () => location.reload(),
+  restoreNow: () => {
+    const ts = restoring; restoring = null; if (!ts) return close_();
+    ts.forEach(t => { const o = S.trips.find(x => x.id === t.id); if (o) t.guest = o.guest; });
+    change(plural(ts.length, 'trip') + ' restored', () => { S.trips = [...S.trips.filter(t => !ts.some(x => x.id === t.id)), ...ts]; if (!S.trips.some(t => t.id === S.cur)) S.cur = ts[0].id; }); close_();
+  },
   sample: () => { change('Sample trip added', () => { const t = sampleTrip(); S.trips.push(t); S.cur = t.id; }); go('show'); },
 
   hoursOk: b => { change('Hours marked as checked today', t => { const d = t.days.find(d => d.id === b.v); [d, ...d.hops].forEach(p => { if (p.hours) p.checked = today_(); }); }); again(); },
@@ -260,6 +267,17 @@ const FORM = {
   },
 };
 
+// A backup that's been read but not put in place yet.
+let restoring = null;
+// What restoring this trip would undo here: null if the trip is new to this phone or the file matches it.
+function lostBy(t) {
+  const o = S.trips.find(x => x.id === t.id); if (!o) return null;
+  const now = flatten([cleanTrip(o)]), then = flatten([t]), skip = /\/(n|guest)$/, differ = Object.keys(now).filter(k => !skip.test(k) && now[k] !== then[k]);
+  const extra = Object.keys(then).filter(k => !skip.test(k) && !(k in now)); if (!differ.length && !extra.length) return null;
+  const exps = o.exps.filter(e => { const b = t.exps.find(x => x.id === e.id); return !b || b.amt !== e.amt; });
+  return { trip: o, exps, spent: sum(exps, e => e.amt), records: new Set([...differ, ...extra].map(k => k.split('/')[0])).size };
+}
+
 const CHANGE = {
   cost: el => {
     const c = trip().costs.find(c => c.name === el.value);
@@ -269,9 +287,12 @@ const CHANGE = {
   part: el => { change(PARTS[el.value].name + (el.checked ? ' added' : ' removed'), t => setPart(t, el.value, el.checked)); again(); },
   map: el => { const m = [...pasted.result.map]; if (el.value) m.forEach((v, i) => { if (v === el.value) m[i] = ''; }); m[el.dataset.i] = el.value; pasted.result = readSheet(pasted.raw, m); again(); $('#d details').open = true; },
   restore: async el => {
+    if (asGuest()) return;
     try {
       const j = JSON.parse(await el.files[0].text()); if (j.app !== 'skipper-tripper-v2' || !Array.isArray(j.trips) || !j.trips.length) throw 0;
-      const ts = j.trips.map(cleanTrip).filter(mine); ts.forEach(t => { const o = S.trips.find(x => x.id === t.id); if (o) t.guest = o.guest; }); change(plural(ts.length, 'trip') + ' restored', () => { S.trips = [...S.trips.filter(t => !ts.some(x => x.id === t.id)), ...ts]; if (!S.trips.some(t => t.id === S.cur)) S.cur = ts[0].id; }); close_();
+      const all = j.trips.map(cleanTrip).filter(mine), ts = all.filter(t => !S.trips.some(o => o.id === t.id && o.guestOf));   // never over a guest copy
+      if (!ts.length) { toast(all.length ? "That's a trip you're a guest on, so it can't be restored here." : 'There are no trips to restore in that file.'); el.value = ''; return; }
+      restoring = ts; if (ts.some(t => lostBy(t))) open_('restoring'); else ACT.restoreNow();
     } catch (e) { toast("That isn't a Skipper Tripper v2 backup file."); el.value = ''; }
   },
 };
@@ -321,7 +342,7 @@ document.addEventListener('change', e => {
   if (el.name === 'where' && el.value === 'dcl') { const q = el.form.elements; $('#cruisedates').hidden = !el.checked; if (el.checked && !q.board.value) { q.board.value = q.start.value; q.leave.value = q.end.value; } }
 });
 $('#d').addEventListener('close', () => { sheet = null; armed = ''; });
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) { S.tab = h; draw(); } });
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) { S.tab = h; draw(); toToday(); } });
 addEventListener('storage', e => { if (e.key === KEY && e.newValue) { S = load(); lastKeys = keysOf(flatten(S.trips)); prev = null; close_(); draw(); } });   // another tab saved
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (drawnOn !== today_()) draw(); checkVersion(); } });
 
