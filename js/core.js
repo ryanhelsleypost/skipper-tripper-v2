@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-19';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Passport Rubber Ducky';
+const VERSION = '2026-12-22-20';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Foodie Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -63,6 +63,9 @@ const canUse = (t, k) => k === 'parks' ? !!resorts(t).length : k === 'fish' ? !!
 const ON_TRIP = ['Meals and snacks', 'Souvenirs and merch', 'Lightning Lane', 'Excursions', 'Drinks', 'Specialty dining', 'Rides', 'Photos', 'Spa', 'Cash tips', 'Extras', 'Other'];
 const CALC = { 'Meals and snacks': 'meals', 'Crew tips': 'tips', 'Drinks': 'drinks' };
 const MEALS = { b: ['Breakfast', '08:00'], l: ['Lunch', '12:30'], d: ['Dinner', '18:00'], s: ['Snacks', ''] };
+// Meals with no particular restaurant. Several in a day can share one, so lists that show only the name add which meal it is.
+const QUICK = ['Quick service', 'Starbucks'];
+const mealName = x => x.meal && QUICK.includes(x.x) ? `${x.x}, ${MEALS[x.meal][0].toLowerCase()}` : x.x;
 
 const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: false, budget: null, meal: '', ll: '', auto: false, res: false, conf: '', fee: null, ...o });
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, both: false, stay: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
@@ -175,7 +178,7 @@ const find = (t, id) => t.days.flatMap(d => d.items).find(x => x.id === id) || a
 const spentOn = (t, itemId) => sum(t.exps.filter(e => e.item === itemId), e => e.amt);
 const wasLogged = (t, itemId) => t.exps.some(e => e.item === itemId);
 const dayExps = (t, d) => t.exps.filter(e => e.day === d.id);
-const expName = (t, e) => { const x = e.item && find(t, e.item); return x ? x.x : e.note || (t.costs.find(c => c.id === e.cost) || {}).name || 'Other'; };
+const expName = (t, e) => { const x = e.item && find(t, e.item); return x ? mealName(x) : e.note || (t.costs.find(c => c.id === e.cost) || {}).name || 'Other'; };
 const dailyRate = t => t.rates ? sum(Object.keys(MEALS), k => t.rates[k]) : 0;
 // Lightning Lane plan for a park day. Prices are for the whole group and only ever what you typed.
 const PASSES = { multi: 'Multi Pass', premier: 'Premier Pass' };

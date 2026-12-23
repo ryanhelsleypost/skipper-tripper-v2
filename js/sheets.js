@@ -90,15 +90,15 @@ function lanePlan(t, d) {
 }
 // One meal on a day: the amount for everyone, where, when, and whether it's reserved.
 function placesFor(t, d, k) {
-  const ty = typeOf(t, d), used = [...new Set(S.trips.filter(x => !x.guestOf && !x.sample).flatMap(x => x.days).flatMap(x => x.items).filter(x => x.meal && x.x !== MEALS[x.meal][0]).map(x => x.x))].sort();
+  const ty = typeOf(t, d), used = [...new Set(S.trips.filter(x => !x.guestOf && !x.sample).flatMap(x => x.days).flatMap(x => x.items).filter(x => x.meal && x.x !== MEALS[x.meal][0] && !QUICK.includes(x.x)).map(x => x.x))].sort();
   const lists = onCruise(t, d) && !parksOf(d).length ? ['On the ship'] : ty === 'water' ? ['Water parks'] : parksOf(d);
   if (resorts(t).includes('wdw') && !atSea(t, d)) lists.push('Disney Springs');
-  return [['Places you\'ve used', used], ...lists.map(l => [l, (RESTAURANTS[l] || {})[k] || []])].filter(x => x[1].length);
+  return [['Quick', QUICK], ['Places you\'ve used', used], ...lists.map(l => [l, (RESTAURANTS[l] || {})[k] || []])].filter(x => x[1].length);
 }
 function mealCard(t, d, k) {
   const m = MEALS[k], x = d.items.find(x => x.meal === k), place = x && x.x !== m[0] ? x.x : '', lists = placesFor(t, d, k), known = lists.some(l => l[1].includes(place));
   const pick = lists.length ? `<select name="p_${k}" aria-label="${m[0]} restaurant"><option value="">Add a restaurant</option>${place && !known ? `<option selected>${E(place)}</option>` : ''}<option value="+">Type a name</option>${lists.map(([l, ps], n) => `<optgroup label="${E(l)}">${ps.map(p => `<option ${p === place && lists.findIndex(q => q[1].includes(place)) === n ? 'selected' : ''}>${E(p)}</option>`).join('')}</optgroup>`).join('')}</select>` : `<input name="p_${k}" value="${E(place)}" placeholder="Restaurant" aria-label="${m[0]} restaurant" maxlength="60">`;
-  return `<div class="grp meal">${stepper(m[0], 'a_' + k, 'a_' + k, x ? x.budget : '', { max: 9999, step: 5, money: true, blank: true })}${k === 's' ? '' : `<div class="where">${pick}<input type="time" name="t_${k}" value="${x ? x.t : m[1]}" aria-label="${m[0]} time"></div>${place ? `<label class="sw"><span>Reservation booked</span><input type="checkbox" name="r_${k}" ${x.res ? 'checked' : ''}></label>${x.res ? `<label>Confirmation<input name="c_${k}" value="${E(x.conf)}" placeholder="Number, optional" maxlength="40" autocomplete="off"></label>` : ''}` : ''}`}</div>`;
+  return `<div class="grp meal">${stepper(m[0], 'a_' + k, 'a_' + k, x ? x.budget : '', { max: 9999, step: 5, money: true, blank: true })}${k === 's' ? '' : `<div class="where">${pick}<input type="time" name="t_${k}" value="${x ? x.t : m[1]}" aria-label="${m[0]} time"></div>${place && !QUICK.includes(place) ? `<label class="sw"><span>Reservation booked</span><input type="checkbox" name="r_${k}" ${x.res ? 'checked' : ''}></label>${x.res ? `<label>Confirmation<input name="c_${k}" value="${E(x.conf)}" placeholder="Number, optional" maxlength="40" autocomplete="off"></label>` : ''}` : ''}`}</div>`;
 }
 const whoPick = (t, on, id, label) => t.names.length ? `<label>${label}<select id="${id}" name="who"><option value="">Everyone</option>${t.names.map(n => `<option ${n === on ? 'selected' : ''}>${E(n)}</option>`).join('')}</select></label>` : '';
 const wherePick = on => `<b class="cap">Where to? Pick all that apply</b><div class="grp">${Object.entries(KINDS).map(([k, l]) => `<label class="pickrow"><span>${l}</span><input type="checkbox" name="where" value="${k}" ${on.includes(k) ? 'checked' : ''}></label>`).join('')}</div>`;
@@ -219,7 +219,7 @@ const SHEETS = {
   },
   exp: id => {
     const t = trip(), e = t.exps.find(e => e.id === id), on = e.item ? 'i:' + e.item : 'c:' + e.cost;
-    const opts = [...t.days.flatMap((d, i) => d.items.filter(x => x.kind === 'meal' && (d.id === e.day)).map(x => ['i:' + x.id, E(x.x)])), ...t.costs.filter(c => c.onTrip).map(c => ['c:' + c.id, c.calc === 'meals' ? 'Other food' : E(c.name)])];
+    const opts = [...t.days.flatMap((d, i) => d.items.filter(x => x.kind === 'meal' && (d.id === e.day)).map(x => ['i:' + x.id, E(mealName(x))])), ...t.costs.filter(c => c.onTrip).map(c => ['c:' + c.id, c.calc === 'meals' ? 'Other food' : E(c.name)])];
     return head('Edit expense', `<form data-f="exp" data-v="${E(id)}"><label>Amount<input id="qa" name="amt" inputmode="decimal" value="${e.amt}" required autocomplete="off"></label><b class="cap">Counts against</b>${radios('what', opts, on, true)}<label>Note<input id="qn" name="note" value="${E(e.note)}" maxlength="60"></label><button class="go">Save</button><button type="button" class="txt" data-a="delExp" data-v="${E(id)}">Remove</button></form>`);
   },
   cabin: id => {

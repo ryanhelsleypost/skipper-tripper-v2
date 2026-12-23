@@ -64,9 +64,11 @@ function vPlan(t) {
   <section><div class="row"><h2 class="f">Days</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => {
     const s = dateOf(t, i), all = dayAll(t, d), ll = all.filter(x => x.kind === 'll').length, ml = d.items.filter(x => x.meal), o = all.length - ll - ml.length;
     const bits = [typeOf(t, d) === 'cruise' && !isAuto(d) ? SHIP_DAYS[shipDay(t, d)] : '', o ? plural(o, 'plan') : ll || ml.length || shipFacts(t, d) || d.memo ? '' : 'Nothing planned', ml.length ? 'Meals ' + $c(sum(ml, x => x.budget)) + ' planned' : '', ll ? ll + ' Lightning Lane' : ''].filter(Boolean).join(', ');
-    const rows = isWide() ? showRows(t, d).filter(x => x.t && x.kind !== 'park') : [];
+    // Where you're eating, one line a meal; a meal with no place picked isn't listed.
+    const eats = ml.filter(x => x.x !== MEALS[x.meal][0]).sort((a, b) => 'blds'.indexOf(a.meal) - 'blds'.indexOf(b.meal)).map(x => `<span class="dim eat">${MEALS[x.meal][0]}: <b>${E(x.x)}</b>${x.res ? `, ${x.t ? clock(x.t) + ', ' : ''}reserved` : ''}</span>`).join('');
+    const rows = isWide() ? showRows(t, d).filter(x => x.t && x.kind !== 'park' && !(x.kind === 'meal' && ml.some(m => m.id === x.id && mealNote(m)))) : [];
     const peek = rows.length ? `<span class="peek">${rows.slice(0, 5).map(x => `<span class="k-${E(x.kind || 'plan')} ${x.done ? 'done' : ''}"><time>${clock(x.t)}</time> ${E(x.x)}</span>`).join('')}${rows.length > 5 ? `<span class="dim">${rows.length - 5} more</span>` : ''}</span>` : '';
-    return `<li class="${i === n ? 'now ' : ''}ty-${typeOf(t, d) || 'none'}"><button class="day" data-a="day" data-v="${E(d.id)}"><span class="dt">${fmt(s, { weekday: 'short' })}<b>${toDate(s).getDate()}</b></span><span class="f"><h3>${E(d.title)}</h3><span class="dim">${bits}</span>${(t.parts.flight || []).filter(x => x.day === d.id && (!isWide() || !x.t)).map(x => `<br><span class="dim">${E(x.x)}${x.t ? ', ' + clock(x.t) : ''}</span>`).join('')}${parksOf(d).length ? '<br>' + hoursNote([d, ...d.hops].find(p => p.park)) : ''}${d.eeh ? '<br><span class="dim">Extended Evening Hours' + (d.eehT ? ', ' + clock(d.eehT) + (d.eehE ? ' to ' + clock(d.eehE) : '') : '') + '</span>' : ''}${shipFacts(t, d) ? `${bits ? '<br>' : ''}<span class="dim">${E(shipFacts(t, d))}</span>` : ''}${d.memo ? `${bits || shipFacts(t, d) ? '<br>' : ''}<span class="dim">${E(d.memo)}</span>` : ''}${peek}</span></button></li>`;
+    return `<li class="${i === n ? 'now ' : ''}ty-${typeOf(t, d) || 'none'}"><button class="day" data-a="day" data-v="${E(d.id)}"><span class="dt">${fmt(s, { weekday: 'short' })}<b>${toDate(s).getDate()}</b></span><span class="f"><h3>${E(d.title)}</h3><span class="dim">${bits}</span>${(t.parts.flight || []).filter(x => x.day === d.id && (!isWide() || !x.t)).map(x => `<br><span class="dim">${E(x.x)}${x.t ? ', ' + clock(x.t) : ''}</span>`).join('')}${parksOf(d).length ? '<br>' + hoursNote([d, ...d.hops].find(p => p.park)) : ''}${d.eeh ? '<br><span class="dim">Extended Evening Hours' + (d.eehT ? ', ' + clock(d.eehT) + (d.eehE ? ' to ' + clock(d.eehE) : '') : '') + '</span>' : ''}${shipFacts(t, d) ? `${bits ? '<br>' : ''}<span class="dim">${E(shipFacts(t, d))}</span>` : ''}${d.memo ? `${bits || shipFacts(t, d) ? '<br>' : ''}<span class="dim">${E(d.memo)}</span>` : ''}${eats}${peek}</span></button></li>`;
   }).join('')}</ul></section>${isWide() ? planExtras(t) : ''}`;
 }
 
@@ -163,7 +165,7 @@ function vToday(t) {
   const arrow = (to, sign, label, ok) => `<button class="alt" data-a="look" data-v="${to}" ${ok ? '' : 'disabled style="opacity:.35"'} aria-label="${label}">${sign}</button>`;
   const fish = t.parts.fish && t.fish.cabins.length;
   return `<section><div class="row">${arrow(i - 1, '‹', 'Previous day', i > 0)}<div class="f" style="text-align:center"><h3>${E(d.title)}</h3><span class="dim">${fmt(dateOf(t, i), { weekday: 'long', month: 'short', day: 'numeric' })}${i === live ? ', today' : ''}</span>${shipFacts(t, d) || d.memo ? `<span class="dim" style="display:block">${E([d.id === t.board && t.pat ? 'Port arrival ' + clock(t.pat) : '', shipFacts(t, d), d.memo].filter(Boolean).join(', '))}</span>` : ''}${skyLine(t, d, i)}</div>${arrow(i + 1, '›', 'Next day', i < t.days.length - 1)}</div>
-  <div class="nowb">${open[0] ? `<p>Now, ${open[0].t ? clock(open[0].t) : 'any time'}</p><h2>${E(open[0].x)}</h2><p>${open[1] ? 'Next: ' + E(open[1].x) + (open[1].t ? ', ' + clock(open[1].t) : '') : 'Last thing today'}</p><button class="go" data-a="done" data-v="${E(open[0].id)}">Done</button>`
+  <div class="nowb">${open[0] ? `<p>Now, ${open[0].t ? clock(open[0].t) : 'any time'}</p><h2>${E(mealName(open[0]))}</h2><p>${open[1] ? 'Next: ' + E(mealName(open[1])) + (open[1].t ? ', ' + clock(open[1].t) : '') : 'Last thing today'}</p><button class="go" data-a="done" data-v="${E(open[0].id)}">Done</button>`
     : list.length ? `<h2>All done</h2><p>That was everything on the list.</p><button class="go" data-a="endDay" data-v="${E(d.id)}">Wrap up the day</button>`
     : `<h2>Nothing planned</h2><p>Leave it open, or add something.</p><button class="go" data-a="day" data-v="${E(d.id)}">Add a plan</button>`}</div>
   ${list.length ? `<div class="bar" role="img" aria-label="${done} of ${list.length} done"><i style="width:${done / list.length * 100}%"></i></div>` : ''}</section>
@@ -175,7 +177,7 @@ function vToday(t) {
 function expenseForm(t, d) {
   const meals = d.items.filter(x => x.kind === 'meal').sort(byTime), next = meals.find(x => x.meal !== 's' && !wasLogged(t, x.id));
   const opts = [
-    ...meals.map(x => ['i:' + x.id, E(x.x) + (x.budget != null ? ' ' + balanceWord(x.budget, spentOn(t, x.id)) : '')]),
+    ...meals.map(x => ['i:' + x.id, E(mealName(x)) + (x.budget != null ? ' ' + balanceWord(x.budget, spentOn(t, x.id)) : '')]),
     ...t.costs.filter(c => c.onTrip && c.calc !== 'meals' && c.name !== 'Other').map(c => { const p = costPlan(t, c); return ['c:' + c.id, E(c.name) + (p != null ? ' ' + balanceWord(p, costSpent(t, c)) : '')]; }),
     ['food', 'Other food'], ['other', 'Something else'],
   ];
@@ -194,7 +196,7 @@ function vMoney(t, only) {   // the wide screen shows both halves side by side
     return seg + `<section><table class="bt">${head('Whole trip')}<tbody>${tr('Total', setAside, logged, 'tot')}${aside.map(r => tr(r.c.name, r.plan ?? (r.spent ? 0 : null), r.spent)).join('')}</tbody></table><p class="dim" style="margin-top:10px"><span class="left">($20)</span> is money left. <span class="over">$10</span> is over budget.</p></section>
     <section><div class="row"><h2 class="f">Day by day</h2><button class="txt" data-a="tab" data-v="today">Log one</button></div>${t.days.map((d, i) => {
       const loose = dayExps(t, d).filter(e => !e.item), meals = d.items.filter(x => x.kind === 'meal' && (x.budget != null || wasLogged(t, x.id))).sort(byTime);
-      return meals.length || loose.length ? `<table class="bt" style="margin-bottom:22px">${head(fmt(dateOf(t, i), { weekday: 'short', month: 'short', day: 'numeric' }))}<tbody>${meals.map(x => tr(x.x, x.budget, spentOn(t, x.id))).join('')}${loose.map(e => tr(expName(t, e), null, e.amt)).join('')}</tbody></table>` : '';
+      return meals.length || loose.length ? `<table class="bt" style="margin-bottom:22px">${head(fmt(dateOf(t, i), { weekday: 'short', month: 'short', day: 'numeric' }))}<tbody>${meals.map(x => tr(mealName(x), x.budget, spentOn(t, x.id))).join('')}${loose.map(e => tr(expName(t, e), null, e.amt)).join('')}</tbody></table>` : '';
     }).join('') || '<p class="dim">Nothing budgeted or logged yet.</p>'}</section>`;
   }
   const payState = c => isPaid(t, c) ? ', paid' : paidSoFar(t, c) ? `, ${$c(paidSoFar(t, c))} paid, ${$c(owed(t, c))} left` : ', not paid yet';

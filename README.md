@@ -31,6 +31,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Restoring a backup never loses changes quietly.** If a trip here differs from the file, it says what would be lost and asks. Guests can't restore over their copy.
 - **Costs can carry a note.** Editors only; guests never get it.
 - **A round-trip fare** goes on one flight with "Price is for the round trip" on; the flight back then doesn't count as missing a price.
+- **Plan lists where you're eating** each day. "Quick service" and "Starbucks" can be picked for any meal instead of a restaurant.
 - **Pay-ahead costs** can have a due date and part payments (`pays`, their own synced records). Unpaid ones with a date sort first, and turn up under Still open from 30 days out.
 - **Personal info** (`info`, one synced record per person) is for editors. It must never go into `guestView`, the printout or the calendar file. Backup files do hold it.
 - **Hotels** hold check-in and check-out, room type, confirmation and price (`stay` on the line). Guests get the dates only.
