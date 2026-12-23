@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-15';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Message in a Bottle Rubber Ducky';
+const VERSION = '2026-12-22-16';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Captain Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -66,9 +66,9 @@ const MEALS = { b: ['Breakfast', '08:00'], l: ['Lunch', '12:30'], d: ['Dinner', 
 
 const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: false, budget: null, meal: '', ll: '', auto: false, res: false, conf: '', fee: null, ...o });
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
-const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], pass: '', passEach: null, hops: [], ship: '', items: [] });
+const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], pass: '', passEach: null, hops: [], ship: '', port: '', ashore: '', aboard: '', tender: false, night: '', memo: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', memo: '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', repack: false, ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -88,15 +88,15 @@ function setPart(t, k, on) {
 const DAY_TYPES = { travel: 'Travel day', park: 'Park day', water: 'Water park day', off: 'Off day', cruise: 'Cruise day', misc: 'Miscellaneous' };
 const WATER = ['Typhoon Lagoon', 'Blizzard Beach'];
 // What a cruise day is about. The two ends are worked out from the cruise dates; days between are yours to set.
-const SHIP_DAYS = { embark: 'Embarkation day', sea: 'Sea day', land: 'Land day', debark: 'Disembarkation day' };
-const AUTO_TITLE = /^(Embarkation day|Sea day|Land day|Disembarkation day|Day \d+|Board the ship|Cruise day( \d+)?|Leave the ship|Travel day|Park day|Water park day|Off day|Miscellaneous)$/;
+const SHIP_DAYS = { embark: 'Embarkation day', sea: 'Sea day', land: 'Port day', debark: 'Disembarkation day' };
+const AUTO_TITLE = /^(Embarkation day|Sea day|Land day|Port day|Disembarkation day|Day \d+|Board the ship|Cruise day( \d+)?|Leave the ship|Travel day|Park day|Water park day|Off day|Miscellaneous)$/;
 // Everywhere you'll be that day: the first park, then any you hop to.
 const parksOf = d => [d.park, ...d.hops.map(h => h.park)].filter(Boolean);
 const clearPark = d => { d.park = d.hours = d.checked = ''; d.hops = []; };
 // Fills in usual hours wherever nobody has entered real ones.
 function fillHours(t) { t.days.forEach((d, i) => [d, ...d.hops].forEach(p => { if (p.park && !p.checked) p.hours = usualHours(p.park, dateOf(t, i)) || p.hours; })); }
 const hopTail = d => d.hops.filter(h => h.park).map(h => ' → ' + h.park).join('');
-const isAuto = d => { const tail = hopTail(d), base = tail && d.title.endsWith(tail) ? d.title.slice(0, -tail.length) : d.title; return !base || base === d.park || AUTO_TITLE.test(base); };
+const isAuto = d => { const tail = hopTail(d), base = tail && d.title.endsWith(tail) ? d.title.slice(0, -tail.length) : d.title; return !base || base === d.park || base === d.port || AUTO_TITLE.test(base); };
 const onCruise = (t, d) => { const s = cruiseSpan(t), i = t.days.indexOf(d); return !!s && i >= s[0] && i <= s[1]; };
 const typeOf = (t, d) => d.type || (WATER.includes(d.park) ? 'water' : d.park ? 'park' : onCruise(t, d) ? 'cruise' : '');
 const shipDay = (t, d) => d.ship || (d.id === t.board ? 'embark' : d.id === t.leave ? 'debark' : '');
@@ -106,11 +106,24 @@ const canAddPark = (t, d) => typeOf(t, d) === 'travel' || (typeOf(t, d) === 'cru
 const showsMeals = (t, d) => buysMeal(t, d) || parksOf(d).length > 0;
 function autoTitle(t, d) {
   const i = t.days.indexOf(d), s = cruiseSpan(t), ty = typeOf(t, d);
-  const base = d.park || (ty === 'cruise' && (SHIP_DAYS[shipDay(t, d)] || (s && i > s[0] ? 'Cruise day ' + (i - s[0] + 1) : ''))) || DAY_TYPES[ty] || 'Day ' + (i + 1);
+  const base = d.park || (ty === 'cruise' && ((shipDay(t, d) === 'land' && d.port) || SHIP_DAYS[shipDay(t, d)] || (s && i > s[0] ? 'Cruise day ' + (i - s[0] + 1) : ''))) || DAY_TYPES[ty] || 'Day ' + (i + 1);
   return base + hopTail(d);
 }
 // Runs a change to the days, then refreshes every title that wasn't typed in.
 function retitle(t, fn) { const own = new Set(t.days.filter(d => !isAuto(d)).map(d => d.id)); fn(); t.days.forEach(d => { if (!own.has(d.id)) d.title = autoTitle(t, d); }); fillHours(t); }
+
+// Drops cruise details that no longer fit the kind of day.
+function tidyCruise(t, d) {
+  const on = typeOf(t, d) === 'cruise', k = on ? shipDay(t, d) : '';
+  if (k !== 'land') { d.port = ''; d.tender = false; }
+  if (k !== 'land' && k !== 'embark') d.aboard = '';
+  if (k !== 'land' && k !== 'debark') d.ashore = '';
+  if (!on) d.night = '';
+}
+// "7-night Western Caribbean", from the route and the dates.
+const sailing = t => [t.vessel, t.route && (t.nights ? t.nights + '-night ' : '') + t.route].filter(Boolean).join(', ');
+// The short version of a cruise day, for its card and headings.
+const shipFacts = (t, d) => [d.port && !d.title.includes(d.port) ? d.port : '', d.ashore && (shipDay(t, d) === 'debark' ? 'Off the ship ' : 'Ashore ') + clock(d.ashore), d.aboard && 'All aboard ' + clock(d.aboard), d.tender && 'Tender port', d.night].filter(Boolean).join(', ');
 
 // Cruise dates: puts the sailing on the trip's days and works out the nights. -1 clears it.
 function setCruise(t, from, to) {
@@ -124,6 +137,7 @@ function setCruise(t, from, to) {
       else if (!d.type && !d.park) d.type = 'cruise';
     });
     t.board = set ? t.days[from].id : ''; t.leave = set ? t.days[to].id : ''; t.nights = set ? to - from : null;
+    t.days.forEach(d => tidyCruise(t, d));
   });
   applyRates(t);
 }
@@ -242,11 +256,12 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   out.people = arr(t.people).slice(0, 60).map((p, i) => ({ id: id_(p.id) || 'p' + i, name: str(p.name), kid: !!p.kid }));
   if (out.people.length) out.names = namesOf(out.people);
   out.board = id_(t.board); out.leave = id_(t.leave);   // day ids, so they move with the trip
+  ['vessel', 'route', 'home', 'room'].forEach(k => { out[k] = str(t[k]); }); out.pat = time(t.pat);
   out.repack = !!t.repack;   // the packing list was cleared to pack for home
   if (t.sample) out.sample = true;
   if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }
   if (t.rates && typeof t.rates === 'object') { const each = t.rates.group ? 1 : out.adults + out.kids; out.rates = { ...Object.fromEntries(Object.keys(MEALS).map(k => [k, Number.isFinite(t.rates[k]) ? t.rates[k] * each : null])), group: true }; }   // amounts saved before this were per person
-  out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), type: DAY_TYPES[d.type] ? d.type : '', ship: SHIP_DAYS[d.ship] ? d.ship : '', skip: arr(d.skip).filter(k => MEALS[k]), pass: PASSES[d.pass] ? d.pass : '', passEach: n(d.passEach, null), hops: arr(d.hops).slice(0, 4).map(h => ({ park: str(h.park), t: time(h.t), hours: str(h.hours), checked: /^\d{4}-\d\d-\d\d$/.test(h.checked) ? h.checked : '' })), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',
+  out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), type: DAY_TYPES[d.type] ? d.type : '', ship: SHIP_DAYS[d.ship] ? d.ship : '', port: str(d.port), ashore: time(d.ashore), aboard: time(d.aboard), tender: !!d.tender, night: str(d.night), memo: str(d.memo), skip: arr(d.skip).filter(k => MEALS[k]), pass: PASSES[d.pass] ? d.pass : '', passEach: n(d.passEach, null), hops: arr(d.hops).slice(0, 4).map(h => ({ park: str(h.park), t: time(h.t), hours: str(h.hours), checked: /^\d{4}-\d\d-\d\d$/.test(h.checked) ? h.checked : '' })), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',
     items: arr(d.items).map(x => mkItem(time(x.t), str(x.x), { n: n(x.n, 0), id: id_(x.id) || newId(), kind: str(x.kind), done: !!x.done, budget: n(x.budget, null), meal: MEALS[x.meal] ? x.meal : '', ll: str(x.ll), auto: !!x.auto, res: !!x.res, conf: str(x.conf), fee: n(x.fee, null) })) }));
   if (!out.days.length) out.days = [mkDay('Day 1')];
   Object.keys(PARTS).forEach(k => { if (t.parts && t.parts[k]) out.parts[k] = arr(t.parts[k]).map(x => mkLine(str(x.x), { n: n(x.n, 0), fee: n(x.fee, null), f: x.f && (k === 'flight' || k === 'car' || k === 'ride') ? cleanDetails(k, x.f) : null, who: str(x.who), id: id_(x.id) || newId(), ok: !!x.ok, day: id_(x.day), t: time(x.t), done: !!x.done })); });

@@ -167,6 +167,18 @@ const EVENTS = {
   dlr: ['Disneyland After Dark', 'Oogie Boogie Bash'],
 };
 
+// Disney Cruise Line ships, home ports, routes and stops. Names only; anything else can be typed.
+const SHIPS = ['Disney Magic', 'Disney Wonder', 'Disney Dream', 'Disney Fantasy', 'Disney Wish', 'Disney Treasure', 'Disney Destiny', 'Disney Adventure'];
+const HOME_PORTS = ['Port Canaveral', 'Fort Lauderdale', 'Galveston', 'San Diego', 'San Juan', 'Vancouver', 'Barcelona', 'Civitavecchia', 'Southampton', 'Singapore'];
+const ROUTES = ['Bahamas', 'Eastern Caribbean', 'Western Caribbean', 'Southern Caribbean', 'Bermuda', 'Baja', 'Mexican Riviera', 'Alaska', 'Mediterranean', 'Northern Europe', 'Transatlantic'];
+const PORTS = {
+  'Disney stops': ['Castaway Cay', 'Lookout Cay'],
+  'Caribbean and Bahamas': ['Nassau', 'Cozumel', 'Costa Maya', 'Progreso', 'Grand Cayman', 'Falmouth', 'Key West', 'San Juan', 'St. Thomas', 'St. Maarten', 'Tortola', 'St. Kitts', 'Antigua', 'St. Lucia', 'Barbados', 'Aruba', 'Curaçao', 'Bermuda'],
+  'Mexico, Pacific side': ['Cabo San Lucas', 'Puerto Vallarta', 'Mazatlán', 'Ensenada', 'Catalina Island'],
+  'Alaska and Canada': ['Juneau', 'Skagway', 'Ketchikan', 'Icy Strait Point', 'Sitka', 'Victoria'],
+};
+const NIGHTS = ['Pirate Night', 'Formal night', 'Semi-formal night', 'Cruise casual'];
+
 // Usual park hours by month (January first), from 2026: [Monday to Thursday, Friday to Sunday], or one for both.
 // Only a stand-in until real hours are entered. Nights that close early for ticketed parties are ignored.
 // Sources: eatsleepdisney.com and wdwmagic.com (Walt Disney World), mickeyalerts.com, allears.net and ourfamilytravelblog.com (Disneyland).

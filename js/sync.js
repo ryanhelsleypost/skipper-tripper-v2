@@ -6,9 +6,9 @@
 const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 
 const FIELDS_OF = {
-  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack'],
+  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat'],
   P: ['on'],                                                                    // part of the trip switched on
-  D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'park', 'hours', 'checked', 'n'],
+  D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
   L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'n'],                  // a flight, hotel, packing... line
   C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'n'],
@@ -172,8 +172,8 @@ function stopSharing() { SY = { code: '', shadow: {}, dirty: {}, clock: SY.clock
 function guestView(t) {
   const u = (type, id, f) => ((SY.shadow[`${t.id}~${type}~${id}/${f}`] || [])[1]) || 0, parts = {};
   Object.keys(t.parts).forEach(k => { parts[k] = t.parts[k].map(x => ({ id: x.id, x: x.x, ok: x.ok, day: x.day, t: x.t, done: x.done, who: x.who, f: x.f ? { ...x.f, conf: '', seat: '', notes: '', link: '' } : null, n: x.n, u: u('L', x.id, 'ok') })); });
-  return { id: t.id, name: t.name, kind: t.kind, start: t.start, adults: t.adults, kids: t.kids, names: t.names, parts,
-    days: t.days.map(d => ({ id: d.id, title: d.title, park: d.park, hours: d.hours, checked: d.checked, hops: d.hops, n: d.n, items: d.items.map(({ id, t, x, kind, done, meal, ll, res, n }) => ({ id, t, x, kind, done, meal, ll, res, n })) })),
+  return { id: t.id, name: t.name, kind: t.kind, start: t.start, adults: t.adults, kids: t.kids, names: t.names, parts, board: t.board, vessel: t.vessel, route: t.route, home: t.home, pat: t.pat,
+    days: t.days.map(d => ({ id: d.id, title: d.title, park: d.park, hours: d.hours, checked: d.checked, hops: d.hops, ship: shipDay(t, d), port: d.port, ashore: d.ashore, aboard: d.aboard, tender: d.tender, night: d.night, n: d.n, items: d.items.map(({ id, t, x, kind, done, meal, ll, res, n }) => ({ id, t, x, kind, done, meal, ll, res, n })) })),
     fish: { groups: t.fish.groups.map(g => ({ id: g.id, name: g.name, who: g.who, n: g.n, gifts: g.gifts })), cabins: t.fish.cabins.map(c => ({ ...c, u: u('B', c.id, 'done') })) } };
 }
 function publishSoon() { clearTimeout(viewTimer); viewTimer = setTimeout(publish, 400); }

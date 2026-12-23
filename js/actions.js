@@ -163,6 +163,11 @@ function saveDay(o, id) {
     });
     if (typeOf(t, d) !== 'park' && !parksOf(d).some(p => LANES[p])) { d.pass = ''; d.passEach = null; }
     else if ('pass' in o) { if (o.pass !== d.pass) d.passEach = null; else if ('lane' in o) d.passEach = num(o.lane); d.pass = o.pass; }
+    if ('night' in o && typeOf(t, d) === 'cruise') {   // only what this kind of day was showing
+      d.night = o.night.trim(); if ('ashore' in o) d.ashore = o.ashore; if ('aboard' in o) d.aboard = o.aboard;
+      if ('s_port' in o) { d.port = o.port.trim(); d.tender = !!o.tender; }
+    }
+    tidyCruise(t, d); if ('d_note' in o) d.memo = o.d_note.trim();
     d.title = o.title.trim() || autoTitle(t, d);
     for (let n = 0; 'x_id' + n in o; n++) {   // excursions
       const id = o['x_id' + n], name = o['x_n' + n].trim(), fee = num(o['x_f' + n]); let x = d.items.find(x => x.id === id);
@@ -263,6 +268,7 @@ const FORM = {
   cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); if ('plan' in o) c.plan = num(o.plan); if ('note' in o) c.memo = o.note.trim(); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && costPlan(t, c) != null; }); close_(); },
   costNote: (o, b) => { change('Note saved', t => { t.costs.find(c => c.id === b.v).memo = o.note.trim(); }); close_(); },
   meals: o => { change('Meal amounts saved', t => { t.rates = { ...Object.fromEntries(Object.keys(MEALS).map(k => [k, num(o[k]) || null])), group: true }; if (!dailyRate(t)) t.rates = null; applyRates(t, !!o.reset); if (!t.rates) t.days.forEach(d => { d.items = d.items.filter(x => !(x.auto && x.x === MEALS[x.meal][0] && !wasLogged(t, x.id))); }); }); finish(); },
+  ship: o => { change('Cruise details saved', t => { ['vessel', 'route', 'home', 'room'].forEach(k => { t[k] = o[k].trim(); }); t.pat = o.pat; }); finish(); },
   cruiseCosts: o => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
   group: (o, b) => { change('Saved', t => { const g = t.fish.groups.find(g => g.id === b.v); g.name = o.name.trim(); if ('who' in o) g.who = o.who; }); close_(); },
@@ -338,7 +344,7 @@ document.addEventListener('change', e => {
   if (el.form && el.form.dataset.f === 'day' && !asGuest()) {
     if (el.name === 'ride') { const x = el.value.trim(); if (x) { change('', t => t.days.find(d => d.id === el.form.dataset.v).items.push(mkItem('', x, { kind: 'll' }))); setTimeout(again); } return; }
     saveDay(Object.fromEntries(new FormData(el.form)), el.form.dataset.v);
-    if (/^(type|ship|park|pass|[pr]_.|ev_x|h_park\d)$/.test(el.name)) setTimeout(again); return;   // these change what the form shows
+    if (/^(type|ship|park|pass|[pr]_.|ev_x|port|h_park\d)$/.test(el.name)) setTimeout(again); return;   // these change what the form shows
   }
   if (el.name === 'style') { Object.entries(DINING[el.value][1]).forEach(([k, n]) => { $('#m' + k).value = n * people(trip()); }); mealTotal(); }
   if ($('#fw') && el.form && el.form.contains($('#fw'))) $('#fw').hidden = true;
@@ -354,7 +360,11 @@ document.addEventListener('change', e => {
 });
 $('#d').addEventListener('close', () => { sheet = null; armed = ''; });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) { S.tab = h; draw(); toToday(); } });
-addEventListener('storage', e => { if (e.key === KEY && e.newValue) { start(); lastKeys = keysOf(flatten(S.trips)); prev = null; close_(); draw(); } });   // another tab saved
+addEventListener('storage', e => { if (e.key === KEY && e.newValue) {
+  // Another tab saved. Take in its trips, but leave this tab on its own trip and screen with whatever is open.
+  const was = JSON.stringify(S.trips), { cur, tab } = S; start(); lastKeys = keysOf(flatten(S.trips)); S.tab = tab; if (S.trips.some(t => t.id === cur)) S.cur = cur;
+  if (JSON.stringify(S.trips) !== was) { prev = null; gentleDraw(); }
+} });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (drawnOn !== today_()) draw(); checkVersion(); } });
 
 const sampleFlight = (from, to, arr, o) => { const f = { airline: 'Sample Air', num: '123', from, to, arr, seat: '12A, 12B, 12C', conf: '', next: false, on: [] }; return mkLine(flightTitle(f), { ...o, f }); };

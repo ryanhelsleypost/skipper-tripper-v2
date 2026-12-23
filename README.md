@@ -30,6 +30,8 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 
 - **Restoring a backup never loses changes quietly.** If a trip here differs from the file, it says what would be lost and asks. Guests can't restore over their copy.
 - **Costs can carry a note.** Editors only; guests never get it.
+- **Cruise days** hold the port (picked or typed), all ashore and all aboard times, a tender switch and the evening's theme. The ship, route, home port, stateroom and port arrival time are under Cruise. Guests see all of it except the stateroom.
+- **Any day can carry a note.** Editors only.
 - **Ticketed events** (After Hours and parties) are picked on a park day, with a start time and a price for the group, and add up in Event tickets.
 - **Estimates give way to real prices.** Flights, Rental car, Rides and Event tickets use the typed estimate until something in Travel or on a park day has a price. Money says so, and says how many still have none.
 - **Packing on Today:** before the trip, during it while something is unpacked, and in the last two days with "Start repacking for home", which clears the ticks once (`repack` on the trip).
