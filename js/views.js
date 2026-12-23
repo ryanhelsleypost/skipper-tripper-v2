@@ -65,26 +65,41 @@ function vPlan(t) {
     <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="tab" data-v="travel">Travel <small>${(l => l.length ? l.filter(x => x.ok).length + ' of ' + l.length + ' booked' : 'add details')(TRAVEL.flatMap(k => t.parts[k] || []))}</small></button>${t.guestOf ? '' : `<button data-a="sheet" data-v="info">Personal info <small>${t.info.length ? t.info.length + ' of ' + infoPeople(t).length + ' added' : 'add details'}</small></button>`}<button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day' : 'set amounts'}</small></button></div></section>
   <section class="cal"><div class="row"><h2 class="f">${months.join(' to ')}</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><div class="wk" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<span>${x}</span>`).join('')}</div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => dayCard(t, d, i, i === n)).join('')}</ul></section>`;
 }
-// Each park has its own color, as in Skipper 1.0, and so does each kind of cruise day.
+// The calendar's colors: each park has its own, everything about the cruise is blue, and travel is red.
 const TONES = { 'Magic Kingdom': 'mk', 'EPCOT': 'ep', 'Hollywood Studios': 'hs', 'Animal Kingdom': 'ak', 'Disneyland Park': 'dl', 'California Adventure': 'ca' };
-function toneOf(t, d) {
-  const ty = typeOf(t, d); if (ty === 'cruise') return { land: 'port', embark: 'ship', debark: 'ship' }[shipDay(t, d)] || 'sea';
-  if (ty === 'travel' || ty === 'water' || ty === 'off') return ty;
-  return TONES[parksOf(d)[0]] || (d.park ? 'park' : (t.parts.flight || []).some(x => x.day === d.id) ? 'travel' : 'none');
+const toneOf = p => WATER.includes(p) ? 'water' : TONES[p] || 'park';
+// The parts of a day in the order they happen, such as off the ship, a park, then the flight home. Each gets its own color.
+function dayParts(t, d, i) {
+  const ty = typeOf(t, d), sk = ty === 'cruise' ? shipDay(t, d) : '', fl = (t.parts.flight || []).filter(x => x.day === d.id).sort(byTime), parks = [d, ...d.hops].filter(p => p.park);
+  const ship = ty === 'cruise' && { tone: 'cruise', main: true, name: SHIP_DAYS[sk] || 'Cruise day', lines: [shipFacts(t, d)] };
+  const go = (fl.length || ty === 'travel') && { tone: 'travel', main: ty === 'travel', name: fl.length > 1 ? 'Flights' : fl.length ? 'Flight' : 'Travel day', lines: fl.map(x => x.x + (x.t ? ', ' + clock(x.t) : '')) };
+  const out = parks.map((p, n) => ({ tone: toneOf(p.park), park: p, main: p === d && !ship && ty !== 'travel', name: p.park, lines: [n && p.t ? 'From ' + clock(p.t) : ''] }));
+  if (ship) sk === 'embark' ? out.push(ship) : out.unshift(ship);
+  // Flying comes first, unless it's the afternoon, the last day or the day you leave the ship.
+  if (go) (fl.length && fl[0].t ? fl[0].t >= '14:00' : i === t.days.length - 1 || sk === 'debark') ? out.push(go) : out.unshift(go);
+  if (!out.length) out.push({ tone: ty === 'off' ? 'off' : 'none', main: true, name: d.title, lines: [] });
+  if (!out.some(x => x.main)) out[0].main = true;
+  return out;
 }
-// One day in the calendar: a colored band with the date and title, then what matters that day, and the food money at the foot.
+// One day in the calendar, cut into its parts, with the food money at the foot.
 function dayCard(t, d, i, now) {
-  const s = dateOf(t, i), all = dayAll(t, d), lls = all.filter(x => x.kind === 'll'), ml = d.items.filter(x => x.meal), food = sum(ml, x => x.budget), flights = (t.parts.flight || []).filter(x => x.day === d.id), facts = shipFacts(t, d), wide = isWide();
-  const cars = (t.parts.car || []).some(x => x.day === d.id || (x.f && x.f.endDay === d.id)), n = all.filter(x => x.kind !== 'll' && !x.meal && x.part !== 'flight').length;
+  const s = dateOf(t, i), all = dayAll(t, d), lls = all.filter(x => x.kind === 'll'), ml = d.items.filter(x => x.meal), food = sum(ml, x => x.budget), wide = isWide(), parts = dayParts(t, d, i), split = parts.length > 1;
+  const flights = (t.parts.flight || []).filter(x => x.day === d.id), cars = (t.parts.car || []).some(x => x.day === d.id || (x.f && x.f.endDay === d.id)), n = all.filter(x => x.kind !== 'll' && !x.meal && x.part !== 'flight').length;
   const icons = [flights.length && '✈️', cars && '🚗', typeOf(t, d) === 'cruise' && '🚢', ml.some(x => x.res) && '🍽️', lls.length && '⚡', all.some(x => x.kind === 'event') && '🎟️'].filter(Boolean).join('');
-  const line = (x, k = 'dim') => x ? `<span class="${k}">${x}</span>` : '';
-  // Where you're eating, one line a meal; a meal with no place picked isn't listed.
-  const eats = ml.filter(x => x.x !== MEALS[x.meal][0]).sort((a, b) => 'blds'.indexOf(a.meal) - 'blds'.indexOf(b.meal)).map(x => `<span class="dim eat">${MEALS[x.meal][0]}: <b>${E(x.x)}</b>${x.res ? `, ${x.t ? clock(x.t) + ', ' : ''}reserved` : ''}</span>`).join('');
+  // Details that aren't about one part go with the first park, or else the day's main part.
+  const home = parts.find(x => x.park) || parts.find(x => x.main), extra = parts.map(() => []), put = (x, h) => extra[parts.indexOf(x)].push(h), line = x => `<span>${x}</span>`;
+  parts.forEach(x => { x.lines.filter(Boolean).forEach(l => put(x, line(E(l)))); if (x.park) put(x, hoursNote(x.park)); });
+  if (d.eeh) put(parts.find(x => x.park && PARKS.wdw.includes(x.park.park)) || home, line('Extended Evening Hours' + (d.eehT ? ', ' + clock(d.eehT) + (d.eehE ? ' to ' + clock(d.eehE) : '') : '')));
+  // Where you're eating goes with its own park where that's known; a meal with no place picked isn't listed.
+  ml.filter(x => x.x !== MEALS[x.meal][0]).sort((a, b) => 'blds'.indexOf(a.meal) - 'blds'.indexOf(b.meal)).forEach(x => put(parts.find(p => p.park && ((RESTAURANTS[p.park.park] || {})[x.meal] || []).includes(x.x)) || home, `<span>${MEALS[x.meal][0]}: <b>${E(x.x)}</b>${x.res ? `, ${x.t ? clock(x.t) + ', ' : ''}reserved` : ''}</span>`));
+  if (d.memo) put(home, line(E(d.memo)));
+  const count = [!wide && n ? plural(n, 'plan') : '', lls.length ? lls.length + ' Lightning Lane' : ''].filter(Boolean).join(', '); if (count) put(home, line(count));
   // A big screen also lists the timed plans, leaving out meals, flights and the cruise times already shown.
   const rows = wide ? showRows(t, d).filter(x => x.t && x.id && x.kind !== 'park' && x.kind !== 'meal' && !flights.some(f => f.id === x.id)) : [];
-  const peek = rows.length ? `<span class="peek">${rows.slice(0, 5).map(x => `<span class="${x.done ? 'done' : ''}"><time>${clock(x.t)}</time> ${E(x.x)}</span>`).join('')}${rows.length > 5 ? `<span class="dim">${rows.length - 5} more</span>` : ''}</span>` : '';
-  const body = [line(typeOf(t, d) === 'cruise' && !isAuto(d) && d.title.toLowerCase() !== (SHIP_DAYS[shipDay(t, d)] || '').toLowerCase() ? SHIP_DAYS[shipDay(t, d)] : ''), flights.map(x => line(E(x.x) + (x.t ? ', ' + clock(x.t) : ''))).join(''), line(E(facts)), parksOf(d).length ? hoursNote([d, ...d.hops].find(p => p.park)) : '', d.eeh ? line('Extended Evening Hours' + (d.eehT ? ', ' + clock(d.eehT) + (d.eehE ? ' to ' + clock(d.eehE) : '') : '')) : '', eats, line(E(d.memo)), line([!wide && n ? plural(n, 'plan') : '', lls.length ? lls.length + ' Lightning Lane' : ''].filter(Boolean).join(', ')), peek].join('');
-  return `<li class="tone-${toneOf(t, d)}${now ? ' now' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}"><span class="band"><span class="dt"><span>${fmt(s, { weekday: 'short' })}</span> <b>${toDate(s).getDate()}</b></span><h3>${E(d.title)}</h3><span class="ic" aria-hidden="true">${icons}</span></span><span class="bd">${body || (food ? '' : line('Nothing planned'))}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</span></button></li>`;
+  rows.slice(0, split ? 3 : 5).forEach(x => put(home, `<span class="${x.done ? 'done' : ''}">${clock(x.t)} ${E(x.x)}</span>`)); if (rows.length > (split ? 3 : 5)) put(home, line(`${rows.length - (split ? 3 : 5)} more`));
+  if (!split && !extra[0].length && !food) put(home, line('Nothing planned'));
+  const label = p => p.main ? d.title : p.name, kind = p => p.main && p.tone === 'cruise' && !isAuto(d) && d.title.toLowerCase() !== p.name.toLowerCase() ? line(p.name) : '';
+  return `<li class="${now ? 'now' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}">${parts.map((p, k) => `<span class="cut tone-${p.tone}">${k ? '' : `<span class="top"><span class="dt">${fmt(s, { weekday: 'short' })} </span><b class="num">${toDate(s).getDate()}</b><span class="ic" aria-hidden="true">${icons}</span></span>`}<strong>${E(label(p))}</strong>${kind(p)}${extra[k].join('')}</span>`).join('')}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</button></li>`;
 }
 
 // The box at the top of Plan: what still needs doing, and where the money stands.
