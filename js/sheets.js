@@ -27,6 +27,12 @@ function flightCard(t, x) {
   const bits = [i >= 0 ? dayLabel(t, i) : 'No day yet', f.seat && 'Seat ' + f.seat, f.conf && 'Conf. ' + f.conf, (f.on || []).join(', '), x.fee != null ? $c(x.fee) + (x.both ? ' round trip' : '') : !t.guestOf && inRoundTrip(t, x) && 'Price is with the other flight', f.notes].filter(Boolean), lp = leavePlan(x);
   return `<button type="button" class="pass" data-a="flight" data-v="${E(x.id)}"><span class="row"><b class="f">${E(x.f ? [f.airline, f.num].filter(Boolean).join(' ') || 'Flight' : x.x)}</b><span class="${x.ok ? 'good' : 'warn'}">${x.ok ? 'Booked' : 'Not booked yet'}</span></span><span class="legs"><span><b>${E(f.from || '?')}</b>${x.t ? clock(x.t) : '<small class="dim">No time yet</small>'}</span><i aria-hidden="true"></i><span><b>${E(f.to || '?')}</b>${f.arr ? clock(f.arr) + (f.next ? ', next day' : '') : '<small class="dim">No time yet</small>'}</span></span><span class="dim">${E(bits.join(' · '))}</span>${lp ? `<span class="leave">${lp.map(([w, at, back]) => `<span><b>${clock(at)}</b>${w}${back ? ', day before' : ''}</span>`).join('')}</span>` : ''}</button>`;
 }
+// Who's on the trip, for personal info. Unnamed people are left out until they have a name.
+const infoPeople = t => t.people.length ? t.people.filter(p => p.name) : t.names.map((name, i) => ({ id: 'p' + i, name }));
+// The same person's info on another trip, newest trip first, for anyone who has none here.
+const infoElsewhere = t => infoPeople(t).filter(p => !infoOf(t, p.id)).map(p => {
+  for (const o of S.trips.filter(x => mine(x) && x.id !== t.id).sort((a, b) => b.start.localeCompare(a.start))) { const q = infoPeople(o).find(q => q.name.toLowerCase() === p.name.toLowerCase()), from = q && infoOf(o, q.id); if (from) return { id: p.id, from }; }
+}).filter(Boolean);
 // A hotel stay.
 function hotelCard(t, x) {
   const s = x.stay, i = t.days.findIndex(d => d.id === x.day), j = s ? t.days.findIndex(d => d.id === s.out) : -1, row = (l, n, c) => n >= 0 || c ? `<span class="gl"><span class="dim">${l}</span><span>${[n >= 0 && dayLabel(t, n), c && clock(c)].filter(Boolean).join(', ')}</span></span>` : '';
@@ -151,6 +157,22 @@ const SHEETS = {
     <div class="grp"><label class="sw"><span>Booked</span><input type="checkbox" name="ok" ${x && x.ok ? 'checked' : ''}></label><label>Room type<input name="room" value="${E(s.room)}" placeholder="e.g. 1-bedroom villa" maxlength="60"></label><label>Confirmation<input name="conf" value="${E(s.conf)}" placeholder="Optional" maxlength="30" autocapitalize="characters" autocomplete="off"></label>${stepper('Price for everyone', 'hp', 'fee', x ? x.fee : '', { max: 99999, step: 25, money: true, blank: true })}</div>
     <div class="grp"><label>Notes<input name="notes" value="${E(s.notes)}" placeholder="Optional" maxlength="120"></label><label>Link<input name="link" type="url" value="${E(s.link)}" placeholder="Manage booking" autocapitalize="off"></label></div>${safeLink(s.link) ? `<p class="dim"><a href="${E(safeLink(s.link))}" target="_blank" rel="noopener" style="color:var(--link)">Open the booking</a></p>` : ''}
     <button class="go">Save hotel</button>${x ? `<button type="button" class="txt" data-a="delItem" data-v="${E(v)}">Remove this hotel</button>` : ''}</form>`);
+  },
+  info: () => {
+    if (asGuest()) return '';
+    const t = trip(), l = infoPeople(t), old = infoElsewhere(t);
+    return head('Personal info', `<div class="g">${l.map(p => { const x = infoOf(t, p.id), w = passNote(t, x); return `<button class="day alt" style="padding:12px 14px;border-radius:14px" data-a="person" data-v="${E(p.id)}"><span class="f"><h3>${E(p.name)}</h3><span class="dim">${x ? E([x.pass && 'Passport', x.ktn && 'Known Traveler', x.dl && "Driver's license", x.ins && 'Insurance', (x.c1 || x.c1p) && 'Emergency contact'].filter(Boolean).join(', ') || 'Started') : 'Nothing added yet'}</span>${w ? `<span class="warn" style="display:block;padding:0;margin:0">${w}</span>` : ''}</span><span class="txt">Open</span></button>`; }).join('') || '<p>Name the people on this trip first.</p><button class="go" data-a="sheet" data-v="editTrip">Edit trip</button>'}${old.length ? `<button class="alt" data-a="bringInfo">Copy from your other trips for ${plural(old.length, 'person', 'people')}</button>` : ''}<p class="dim">Anyone who edits your trips can see this. Guests can't, and it's left off the printout and calendar. Backup files include it, so keep those private.</p></div>`);
+  },
+  person: id => {
+    if (asGuest()) return '';
+    const t = trip(), who = infoPeople(t).find(p => p.id === id); if (!who) return head('Personal info', '<p>That person is no longer on this trip.</p>');
+    const x = infoOf(t, id) || {}, f = (k, label, more = '') => `<label>${label}<input name="${k}" ${INFO[k] === 'date' ? 'type="date"' : 'maxlength="120" autocomplete="off"'} value="${E(x[k] || '')}" ${more}></label>`, caps = 'autocapitalize="characters" spellcheck="false"', w = passNote(t, x);
+    const call = (n, p) => p && /\d/.test(p) ? `<a class="txt" style="display:block;text-align:center;color:var(--link);padding:10px" href="tel:${E(p.replace(/[^\d+]/g, ''))}">Call ${E(n || p)}</a>` : '';
+    return head(who.name, `<form data-f="info" data-v="${E(id)}"><div class="grp">${f('dob', 'Date of birth')}</div>
+    <b class="cap">Passport</b><div class="grp">${f('pass', 'Number', caps)}${f('passIss', 'Issued')}${f('passExp', 'Expires')}</div>${w ? `<p class="warn">${w}.</p>` : ''}
+    <b class="cap">Other IDs</b><div class="grp">${f('ktn', 'Known Traveler', caps + ' placeholder="TSA PreCheck"')}${f('dl', "Driver's license", caps)}${f('ins', 'Medical insurance', caps + ' placeholder="Plan and member ID"')}</div>
+    <b class="cap">Emergency contacts</b><div class="grp">${f('c1', 'Name')}${f('c1p', 'Phone', 'type="tel" inputmode="tel"')}</div>${call(x.c1, x.c1p)}<div class="grp">${f('c2', 'Second name')}${f('c2p', 'Phone', 'type="tel" inputmode="tel"')}</div>${call(x.c2, x.c2p)}
+    <b class="cap">Good to know</b><div class="grp">${f('med', 'Allergies, medicines')}${f('note', 'Notes')}</div><button class="go">Save</button><button type="button" class="txt" data-a="sheet" data-v="info">Back to everyone</button></form>`);
   },
   outputs: () => head('Print or export', `<div class="g"><button class="go" data-a="printTrip">Print or save as PDF</button><p class="dim">Bookings, run of show, packing and Fish Extender. No prices.${asGuest() ? '' : ' Confirmation numbers and your stateroom are on it, so mind who gets a copy.'}</p><button class="go" data-a="calendar">Add to a calendar</button><p class="dim">Makes a calendar file with each day and everything that has a time. It's a copy: later changes here won't update your calendar.</p></div>`),
   ground: v => {

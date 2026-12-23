@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-18';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Weather Vane Rubber Ducky';
+const VERSION = '2026-12-22-19';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Passport Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -68,7 +68,7 @@ const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: 
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, both: false, stay: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
 const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], pass: '', passEach: null, hops: [], ship: '', port: '', ashore: '', aboard: '', tender: false, night: '', memo: '', eeh: false, eehT: '', eehE: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', memo: '', due: '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], pays: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], pays: [], fish: { groups: [], cabins: [] }, people: [], names: [], info: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -250,6 +250,15 @@ function store() {   // trips and sync state are written together, so one can ne
 }
 // Details on a flight, or on a rental or ride. Same field order every time, so sync can compare them.
 const FLIGHT = { airline: '', num: '', from: '', to: '', arr: '', seat: '', conf: '', next: false, on: [], notes: '', link: '', early: null, drive: null, ready: null };
+// Personal and emergency info, one record per person, under the person's id. It syncs with the trip for people who edit.
+// It is never in a guest's copy, the printout or the calendar file.
+const INFO = { dob: 'date', pass: '', passIss: 'date', passExp: 'date', ktn: '', dl: '', ins: '', med: '', c1: '', c1p: '', c2: '', c2p: '', note: '' };
+const infoOf = (t, id) => t.info.find(p => p.id === id);
+// A passport that runs out before the trip ends, or within six months after, which some countries turn away.
+function passNote(t, p) {
+  if (!p || !p.passExp) return ''; const end = endOf(t), w = dayDiff(p.passExp, end), on = fmt(p.passExp, { month: 'short', day: 'numeric', year: 'numeric' });
+  return w < 0 ? `Passport expires before this trip ends, ${on}` : w < 183 ? `Passport expires within 6 months of this trip, ${on}. Check the entry rules` : '';
+}
 const STAY = { out: '', outT: '', room: '', conf: '', notes: '', link: '' };   // a hotel stay's check-out and room
 const GROUND = { type: 'share', company: '', from: '', to: '', mins: null, endDay: '', endT: '', endAt: '', conf: '', notes: '', link: '' };
 function cleanDetails(k, f) {
@@ -264,6 +273,7 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   // people is the list; names is just the filled-in names from it, which packing, deliveries and guests use
   out.people = arr(t.people).slice(0, 60).map((p, i) => ({ id: id_(p.id) || 'p' + i, name: str(p.name), kid: !!p.kid }));
   if (out.people.length) out.names = namesOf(out.people);
+  out.info = arr(t.info).map(p => ({ id: id_(p.id), ...Object.fromEntries(Object.keys(INFO).map(k => [k, INFO[k] === 'date' ? (/^\d{4}-\d\d-\d\d$/.test(p[k]) ? p[k] : '') : str(p[k])])) })).filter(p => p.id);
   out.board = id_(t.board); out.leave = id_(t.leave);   // day ids, so they move with the trip
   ['vessel', 'route', 'home', 'room'].forEach(k => { out[k] = str(t[k]); }); out.pat = time(t.pat);
   out.repack = !!t.repack;   // the packing list was cleared to pack for home

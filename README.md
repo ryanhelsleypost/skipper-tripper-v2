@@ -32,6 +32,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Costs can carry a note.** Editors only; guests never get it.
 - **A round-trip fare** goes on one flight with "Price is for the round trip" on; the flight back then doesn't count as missing a price.
 - **Pay-ahead costs** can have a due date and part payments (`pays`, their own synced records). Unpaid ones with a date sort first, and turn up under Still open from 30 days out.
+- **Personal info** (`info`, one synced record per person) is for editors. It must never go into `guestView`, the printout or the calendar file. Backup files do hold it.
 - **Hotels** hold check-in and check-out, room type, confirmation and price (`stay` on the line). Guests get the dates only.
 - **Extended Evening Hours** is a switch on Walt Disney World park days, with typed times. Nothing is assumed about who can go.
 - **Weather** on Today comes from Open-Meteo, up to 15 days ahead. It gets a resort or port and a date, nothing else.
@@ -57,7 +58,6 @@ Data is saved in the browser under `skipper-tripper-v2`, with a backup file for 
 
 ## Still to build
 
-- Personal and emergency info
 - Run of show: drag to reorder
 
 On hold: live wait times.

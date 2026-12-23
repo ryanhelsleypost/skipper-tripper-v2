@@ -57,6 +57,8 @@ const ACT = {
   lineOk: b => { if (asGuest()) return guestTick(b.v, !find(trip(), b.v).ok); change('', t => { const x = find(t, b.v); x.ok = !x.ok; }); again(); },
   delItem: b => { change('Removed', t => { t.days.forEach(d => { d.items = d.items.filter(x => x.id !== b.v); }); Object.keys(t.parts).forEach(k => { t.parts[k] = t.parts[k].filter(x => x.id !== b.v); }); t.exps.forEach(e => { if (e.item === b.v) { e.item = ''; e.note = e.note || 'Meal'; } }); }); finish(); },
   delCost: b => { const t = trip(), n = t.exps.filter(e => e.cost === b.v).length; if (n) { toast(`${plural(n, 'expense')} count${n === 1 ? 's' : ''} against this. Move or remove ${n === 1 ? 'it' : 'them'} first.`); return; } change('Cost removed', t => { t.costs = t.costs.filter(c => c.id !== b.v); t.pays = t.pays.filter(p => p.cost !== b.v); }); close_(); },
+  person: b => open_('person', b.v),
+  bringInfo: () => { const l = infoElsewhere(trip()); change('Copied for ' + plural(l.length, 'person', 'people'), t => { l.forEach(({ id, from }) => t.info.push({ ...from, id })); }); again(); },
   delPay: b => { change('Payment removed', t => { t.pays = t.pays.filter(p => p.id !== b.v); }); again(); },
   hotel: b => { from(); open_('hotel', b.v); }, outputs: () => open_('outputs'), printTrip: () => { close_(); printTrip(trip()); },
   calendar: () => saveFile(new Blob([calendarFile(trip())], { type: 'text/calendar' }), trip().name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-') + '.ics'),
@@ -126,6 +128,7 @@ const readPeople = () => personRows().map(r => ({ id: r.dataset.id, name: r.quer
 function setPeople(t, l) {   // a new spelling follows through to packing and deliveries
   l.forEach(p => { const old = t.people.find(x => x.id === p.id); if (old && old.name && p.name && old.name !== p.name) [...(t.parts.pack || []), ...t.fish.groups].forEach(x => { if (x.who === old.name) x.who = p.name; }); });
   t.people = l; t.names = namesOf(l); t.adults = l.filter(p => !p.kid).length; t.kids = l.length - t.adults;
+  t.info = t.info.filter(p => l.some(x => x.id === p.id));
   [...(t.parts.pack || []), ...t.fish.groups].forEach(x => { if (x.who && !t.names.includes(x.who)) x.who = ''; });
   applyRates(t);
 }
@@ -201,6 +204,8 @@ function saveDay(o, id) {
   });
 }
 function mealTotal() { const f = $('#mtot').closest('form'), a = sum(Object.keys(MEALS), k => num(f.elements[k].value)); $('#mtot').textContent = a ? $c(a) + ' a day for the group' : 'Nothing set yet'; }
+// Trips from before people had ids get them now, so info has something to belong to.
+function savePeopleOnce(t) { t.people = t.names.map((name, i) => ({ id: 'p' + i, name, kid: i >= t.adults })); }
 function saveCost(t, o, id) {
   let c = t.costs.find(c => c.id === id); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' }));
   if ('plan' in o) c.plan = num(o.plan); if ('note' in o) c.memo = o.note.trim(); if ('due' in o) c.due = o.due;
@@ -278,6 +283,10 @@ const FORM = {
     const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; }
     const top = $('#d form[data-f=cost]'), had = top && Object.fromEntries(new FormData(top));   // keep anything typed above
     change($c(amt) + ' payment added', t => { if (had) saveCost(t, had, b.v); t.pays.push({ id: newId(), cost: b.v, amt, on: o.on, note: o.pnote.trim() }); }); again();
+  },
+  info: (o, b) => {
+    const p = { id: b.v, ...Object.fromEntries(Object.keys(INFO).map(k => [k, (o[k] || '').trim()])) }, any = Object.keys(INFO).some(k => p[k]);
+    change('Personal info saved', t => { if (!t.people.length) savePeopleOnce(t); t.info = [...t.info.filter(x => x.id !== b.v), ...(any ? [p] : [])]; }); open_('info');
   },
   hotel: (o, b) => {
     const name = o.x.trim(), di = id => trip().days.findIndex(d => d.id === id); if (o.out && o.day && di(o.out) <= di(o.day)) { toast('Check-out needs to be after check-in.'); return; }

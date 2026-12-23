@@ -13,6 +13,7 @@ const FIELDS_OF = {
   L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'stay', 'n'],                  // a flight, hotel, packing... line
   C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'due', 'n'],
   Y: ['cost', 'amt', 'on', 'note', 'n'],                                          // a payment toward a cost
+  X: ['dob', 'pass', 'passIss', 'passExp', 'ktn', 'dl', 'ins', 'med', 'c1', 'c1p', 'c2', 'c2p', 'note'],   // a person's documents; never in guestView
   E: ['day', 'cost', 'amt', 'note', 'item', 'n'],
   G: ['name', 'who', 'n'], F: ['group', 'x', 'qty', 'done', 'n'],
   B: ['group', 'room', 'spot', 'family', 'celebrating', 'notes', 'done', 'people', 'n'],
@@ -34,7 +35,7 @@ function flatten(trips) {
     put(t, 'T', 't', t);
     t.days.forEach(d => { put(t, 'D', d.id, ordered(d)); d.items.forEach(x => put(t, 'I', x.id, { ...ordered(x), day: d.id })); });
     Object.keys(t.parts).forEach(k => { put(t, 'P', k, { on: 1 }); t.parts[k].forEach(x => put(t, 'L', x.id, { ...ordered(x), part: k })); });
-    t.costs.forEach(c => put(t, 'C', c.id, ordered(c))); t.exps.forEach(e => put(t, 'E', e.id, ordered(e))); t.pays.forEach(p => put(t, 'Y', p.id, ordered(p)));
+    t.costs.forEach(c => put(t, 'C', c.id, ordered(c))); t.exps.forEach(e => put(t, 'E', e.id, ordered(e))); t.pays.forEach(p => put(t, 'Y', p.id, ordered(p))); t.info.forEach(p => put(t, 'X', p.id, p));
     t.fish.groups.forEach(g => { put(t, 'G', g.id, ordered(g)); g.gifts.forEach(x => put(t, 'F', x.id, { ...ordered(x), group: g.id })); });
     t.fish.cabins.forEach(c => put(t, 'B', c.id, ordered(c)));
   });
@@ -53,7 +54,7 @@ function rebuild(shadow) {
     const parts = {}; list('P').filter(p => p.on).forEach(p => { parts[p.id] = list('L').filter(x => x.part === p.id).map(x => ({ ...x, day: dayOk(x.day) ? x.day : '' })); });
     return cleanTrip({ ...b.T[0], id: tid, parts,
       days: b.D.map(d => ({ ...d, items: list('I').filter(x => x.day === d.id || (d.id === last && !dayOk(x.day))) })),
-      costs: list('C'), pays: list('Y'), exps: list('E').map(e => ({ ...e, day: dayOk(e.day) ? e.day : last })),
+      costs: list('C'), pays: list('Y'), info: list('X'), exps: list('E').map(e => ({ ...e, day: dayOk(e.day) ? e.day : last })),
       fish: { groups: list('G').map(g => ({ ...g, gifts: list('F').filter(x => x.group === g.id) })), cabins: list('B') } });
   });
 }
