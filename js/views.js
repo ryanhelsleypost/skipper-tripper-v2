@@ -50,10 +50,10 @@ function hoursNote(p) {   // p is a day or a hop: anything with hours and checke
   const a = dayDiff(today_(), p.checked);
   return a > 14 ? `<span class="warn">${E(p.hours)}, checked ${plural(a, 'day')} ago. Check again</span>` : `<span class="dim">${E(p.hours)}, checked ${a < 1 ? 'today' : a === 1 ? 'yesterday' : a + ' days ago'}</span>`;
 }
-// Park days, cruise days, and every park visit with hops counted (two parks in a day is two).
+// Nights away (first day to last), park days, cruise days, and every park visit with hops counted (two parks in a day is two).
 function tripCounts(t) {
   const s = cruiseSpan(t), parkDays = t.days.filter(d => typeOf(t, d) === 'park' || parksOf(d).some(p => !WATER.includes(p))).length, water = t.days.filter(d => typeOf(t, d) === 'water' || parksOf(d).some(p => WATER.includes(p))).length, visits = sum(t.days, d => parksOf(d).length);
-  const out = []; if (t.parts.parks || parkDays) out.push([parkDays, parkDays === 1 ? 'Park day' : 'Park days']); if (s) out.push([s[1] - s[0] + 1, 'Cruise days']);
+  const nights = Math.max(0, t.days.length - 1), out = nights ? [[nights, nights === 1 ? 'Total night' : 'Total nights']] : []; if (t.parts.parks || parkDays) out.push([parkDays, parkDays === 1 ? 'Park day' : 'Park days']); if (s) out.push([s[1] - s[0] + 1, 'Cruise days']);
   if (t.parts.parks || visits) out.push([visits, visits === 1 ? 'Park, with hops' : 'Parks, with hops']); if (water) out.push([water, water === 1 ? 'Water park day' : 'Water park days']);
   return out;
 }
