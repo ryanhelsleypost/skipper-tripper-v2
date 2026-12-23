@@ -27,7 +27,7 @@ const ACT = {
   restoreNow: () => {
     const ts = restoring; restoring = null; if (!ts) return close_();
     ts.forEach(t => { const o = S.trips.find(x => x.id === t.id); if (o) t.guest = o.guest; });
-    change(plural(ts.length, 'trip') + ' restored', () => { S.folk = [...S.folk, ...restoringPeople.filter(p => !folkFor(p.name))]; S.trips = [...S.trips.filter(t => !ts.some(x => x.id === t.id)), ...ts]; if (!S.trips.some(t => t.id === S.cur)) S.cur = ts[0].id; }); close_();
+    change(plural(ts.length, 'trip') + ' restored', () => { S.folk = [...S.folk, ...restoringPeople.filter(p => !folkFor(p.name))]; if (restoringMy && !S.my.club && !S.my.dvc) S.my = restoringMy; S.trips = [...S.trips.filter(t => !ts.some(x => x.id === t.id)), ...ts]; if (!S.trips.some(t => t.id === S.cur)) S.cur = ts[0].id; }); close_();
   },
   sample: () => { change('Sample trip added', () => { const t = sampleTrip(); S.trips.push(t); S.cur = t.id; }); go('show'); },
 
@@ -95,7 +95,7 @@ const ACT = {
   addSheet: () => { let r; const rows = pasted.result.rows; change('', t => { r = addSheet(t, rows); }); toast([r.added && plural(r.added, 'cabin') + ' added', r.updated && r.updated + ' updated'].filter(Boolean).join(', '), true); pasted = null; close_(); },
 
   export: async () => {
-    const name = `skipper-backup-${today_()}.json`, blob = new Blob([JSON.stringify({ app: 'skipper-tripper-v2', saved: new Date().toISOString(), trips: S.trips.filter(mine).map(({ guest, ...t }) => t), people: S.folk }, null, 1)], { type: 'application/json' });
+    const name = `skipper-backup-${today_()}.json`, blob = new Blob([JSON.stringify({ app: 'skipper-tripper-v2', saved: new Date().toISOString(), trips: S.trips.filter(mine).map(({ guest, ...t }) => t), people: S.folk, memberships: S.my }, null, 1)], { type: 'application/json' });
     await saveFile(blob, name);
   },
 };
@@ -247,7 +247,7 @@ const FORM = {
       joinWith = ''; startSharing(c.code); close_(); toast('Joined. Your trips are on their way.');
     } catch (e) { btn.textContent = 'Join'; warn(e.message === 'none' ? "Nothing is shared under that code. Check it, or ask for a new one." : "Couldn't connect. Check your signal and try again."); }
   },
-  newTrip: (o, b, form) => { const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const cr = ks.includes('dcl') ? cruiseDays(o, o.start, n) : [-1, -1]; if (!cr || noParkDays(form, ks, cr, n)) return; const ready_ = readPeople().filter(p => folkFor(p.name)).length; change(ready_ ? `Trip created, with info for ${plural(ready_, 'person', 'people')}` : 'Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: kindFrom(ks), start: o.start }); setPeople(t, readPeople()); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (resorts(t).length) setPart(t, 'parks', true); if (ks.includes('dcl')) { setPart(t, 'cruise', true); setCruise(t, ...cr); } const prior = S.trips.filter(x => mine(x) && x.rates).at(-1); if (prior) t.rates = { ...prior.rates }; applyRates(t); S.trips.push(t); S.cur = t.id; pullInfo(t); }); go('plan'); },
+  newTrip: (o, b, form) => { const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const cr = ks.includes('dcl') ? cruiseDays(o, o.start, n) : [-1, -1]; if (!cr || noParkDays(form, ks, cr, n)) return; const ready_ = readPeople().filter(p => folkFor(p.name)).length; change(ready_ ? `Trip created, with info for ${plural(ready_, 'person', 'people')}` : 'Trip created', () => { const t = mkTrip({ name: o.name.trim() || 'New trip', kind: kindFrom(ks), start: o.start }); setPeople(t, readPeople()); t.days = Array.from({ length: n }, (_, i) => mkDay('Day ' + (i + 1))); if (resorts(t).length) setPart(t, 'parks', true); if (ks.includes('dcl')) { setPart(t, 'cruise', true); setCruise(t, ...cr); } const prior = S.trips.filter(x => mine(x) && x.rates).at(-1); if (prior) t.rates = { ...prior.rates }; applyRates(t); S.trips.push(t); S.cur = t.id; pullInfo(t); useMemberships(t, ks); }); go('plan'); },
   editTrip: (o, b, form) => {
     const n = checkDates(o.start, o.end), ks = whereTo(form); if (!n || !ks) return; const who = readPeople(), undated = trip().parts.cruise && !cruiseSpan(trip()) && !o.board && !o.leave, cr = !$('#cruisedates').hidden && !undated ? cruiseDays(o, o.start, n) : [-1, -1]; const sp = cruiseSpan(trip()), known = sp && sp[0] === 0 && sp[1] === trip().days.length - 1; if (!cr || (!known && noParkDays(form, ks, cr, n))) return; const t = trip();
     // Plans keep their dates when days are added or dropped at either end. If both ends move together, or the new dates don't touch the old ones, the plans move too.
@@ -255,7 +255,7 @@ const FORM = {
     const cut = t.days.filter((d, i) => i < front || i >= front + n), full = cut.some(d => dayAll(t, d).length || dayExps(t, d).length);
     if (full && !form.dataset.sure) { form.dataset.sure = 1; $('#fw').textContent = `This drops ${plural(cut.length, 'day')} from the trip, including anything planned or logged there. Tap Save again to go ahead.`; $('#fw').hidden = false; return; }
     change('Trip saved', t => {
-      moveTo(t, ks); t.name = o.name.trim() || t.name; t.start = o.start; setPeople(t, who); pullInfo(t);
+      const had = places(t); moveTo(t, ks); if (mine(t)) useMemberships(t, ks.filter(k => !had.includes(k))); t.name = o.name.trim() || t.name; t.start = o.start; setPeople(t, who); pullInfo(t);
       const gone = cut.map(d => d.id); t.days = t.days.filter(d => !gone.includes(d.id));
       for (let k = 0; k < -front; k++) { const d = mkDay('Day 1'); d.n = (t.days[0] && t.days[0].n || Date.now()) - 1; t.days.unshift(d); }   // n keeps days in order on other phones
       while (t.days.length < n) t.days.push(mkDay('Day 1'));
@@ -313,6 +313,10 @@ const FORM = {
     const p = { id: b.v, ...Object.fromEntries(Object.keys(INFO).map(k => [k, (o[k] || '').trim()])) }, any = Object.keys(INFO).some(k => p[k]);
     change('Personal info saved', t => { if (!t.people.length) savePeopleOnce(t); t.info = [...t.info.filter(x => x.id !== b.v), ...(any ? [p] : [])]; const who = infoPeople(t).find(q => q.id === b.v); if (mine(t) && who) savePerson(who.name, who.kid, p); }); open_('info');
   },
+  memberships: o => {
+    const my = cleanMy({ ...o, dvc: !!o.dvc, resort: o.dvc ? o.resort : '' }), l = o.catch ? catchUp(my) : [];
+    change(l.length ? `Saved, and ${plural(l.length, 'trip')} updated` : 'Memberships saved', () => { S.my = my; l.forEach(({ t, club, home }) => { if (club) t.club = club; if (home !== null) t.dvcHome = home; }); }); close_();
+  },
   folk: (o, b) => { const u = usual().find(p => nameKey(p.name) === nameKey(b.v)); change('Saved for every trip', () => savePerson(b.v, u && u.kid, Object.fromEntries(Object.keys(INFO).map(k => [k, (o[k] || '').trim()])))); open_('folk'); },
   hotel: (o, b) => {
     const name = o.x.trim(), di = id => trip().days.findIndex(d => d.id === id); if (o.out && o.day && di(o.out) <= di(o.day)) { toast('Check-out needs to be after check-in.'); return; }
@@ -349,7 +353,7 @@ const FORM = {
 };
 
 // A backup that's been read but not put in place yet.
-let restoring = null, restoringPeople = [];
+let restoring = null, restoringPeople = [], restoringMy = null;
 // What restoring this trip would undo here: null if the trip is new to this phone or the file matches it.
 function lostBy(t) {
   const o = S.trips.find(x => x.id === t.id); if (!o) return null;
@@ -374,7 +378,7 @@ const CHANGE = {
       const j = JSON.parse(await el.files[0].text()); if (j.app !== 'skipper-tripper-v2' || !Array.isArray(j.trips) || !j.trips.length) throw 0;
       const all = j.trips.map(cleanTrip).filter(mine), ts = all.filter(t => !S.trips.some(o => o.id === t.id && o.guestOf));   // never over a guest copy
       if (!ts.length) { toast(all.length ? "That's a trip you're a guest on, so it can't be restored here." : 'There are no trips to restore in that file.'); el.value = ''; return; }
-      restoring = ts; restoringPeople = cleanFolk(j.people); if (ts.some(t => lostBy(t))) open_('restoring'); else ACT.restoreNow();
+      restoring = ts; restoringPeople = cleanFolk(j.people); restoringMy = cleanMy(j.memberships); if (ts.some(t => lostBy(t))) open_('restoring'); else ACT.restoreNow();
     } catch (e) { toast("That isn't a Skipper Tripper v2 backup file."); el.value = ''; }
   },
 };
@@ -405,6 +409,8 @@ document.addEventListener('input', e => { if (e.target.id === 'pa_' || e.target.
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);
   if (el.name === 'onTrip') $('#ahead').hidden = el.value === '1';
+  if (el.id === 'mdvc') $('#mres').hidden = !el.checked;
+  if (el.name === 'x' && el.form && el.form.dataset.f === 'hotel' && homeAtWdw() && dvcName(el.value)) { const r = el.form.querySelector(`[name=dvcHome][value="${isHomeResort(el.value) ? 1 : ''}"]`); if (r) r.checked = true; }   // the hotel says which window it books in
   if (el.id === 'hdvc') $('#hhome').hidden = !el.checked;
   if (el.id === 'bg') $('#bnl').hidden = el.value !== '+';
   if (el.value === '+' && el.tagName === 'SELECT') {   // "Type it": swap the menu for a text box
@@ -431,7 +437,7 @@ $('#d').addEventListener('close', () => { if ($('#d').open) return; sheet = null
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) { S.tab = h; draw(); toToday(); } });
 addEventListener('storage', e => { if (e.key === KEY && e.newValue) {
   // Another tab saved. Take in its trips, but leave this tab on its own trip and screen with whatever is open.
-  const all_ = () => JSON.stringify([S.trips, S.folk]), was = all_(), { cur, tab } = S; start(); lastKeys = keysOf(flatAll()); S.tab = tab; if (S.trips.some(t => t.id === cur)) S.cur = cur;
+  const all_ = () => JSON.stringify([S.trips, S.folk, S.my]), was = all_(), { cur, tab } = S; start(); lastKeys = keysOf(flatAll()); S.tab = tab; if (S.trips.some(t => t.id === cur)) S.cur = cur;
   if (all_() !== was) { prev = null; gentleDraw(); }
 } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (drawnOn !== today_()) draw(); checkVersion(); } });

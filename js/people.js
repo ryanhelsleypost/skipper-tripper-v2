@@ -10,7 +10,7 @@ const hasInfo = p => !!p && Object.keys(INFO).some(k => p[k]);
 const cleanFolk = l => (Array.isArray(l) ? l : []).filter(p => p && typeof p.name === 'string' && p.name.trim()).map(p => ({ id: folkId(p.name), name: p.name.trim(), kid: !!p.kid, ...infoOnly(p) })).filter((p, i, a) => a.findIndex(q => q.id === p.id) === i);
 
 function flatFolk(l) { const out = {}; l.forEach(p => FIELDS_OF.H.forEach(f => { out[`folk~H~${p.id}/${f}`] = JSON.stringify(p[f] ?? null); })); return out; }
-const flatAll = () => ({ ...flatten(S.trips), ...flatFolk(S.folk) });
+const flatAll = () => ({ ...flatten(S.trips), ...flatFolk(S.folk), ...flatMy() });
 function rebuildFolk(shadow) {
   const rec = {}; Object.entries(shadow).forEach(([p, [v]]) => { if (!p.startsWith('folk~H~')) return; const [k, f] = p.split('/'); try { (rec[k] = rec[k] || {})[f] = JSON.parse(v); } catch (e) {} });
   return cleanFolk(Object.values(rec).filter(o => !o._gone));
@@ -57,3 +57,36 @@ function showUsual() { if (!$('#usual')) return; const on = personRows().map(r =
 const infoBits = x => hasInfo(x) ? [x.pass || x.passExp ? 'Passport' + (x.passExp ? ' to ' + fmt(x.passExp, { month: 'short', year: 'numeric' }) : '') : '', x.ktn && 'Known Traveler', x.dl && "Driver's license", x.ins && 'Insurance', (x.c1 || x.c1p) && 'Emergency contact'].filter(Boolean).join(', ') || 'Started' : 'Nothing added yet';
 SHEETS.folk = () => { const l = usual(); return head('Your people', `<div class="g">${l.map(p => { const x = folkFor(p.name), old = x && x.passExp && x.passExp < today_(); return `<button class="day alt" style="padding:12px 14px;border-radius:14px" data-a="folkOne" data-v="${E(p.name)}"><span class="f"><h3>${E(p.name)}</h3><span class="dim">${E(infoBits(x))}</span>${old ? '<span class="warn" style="display:block;padding:0;margin:0">Passport has expired</span>' : ''}</span><span class="txt">Open</span></button>`; }).join('') || '<p>Name people on a trip and they\'ll show up here.</p>'}<p class="dim">Kept apart from your trips, so deleting a trip doesn't lose it. Add someone to a trip by name and their info comes along. ${SY.code ? 'It syncs with your trips, so anyone with your sync code can see it.' : "It's only on this phone until you turn on sync."} Guests never see it.</p></div>`); };
 SHEETS.folkOne = name => { const p = usual().find(p => nameKey(p.name) === nameKey(name)); return p ? personForm(p.name, folkFor(p.name) || {}, 'folk', p.name, 'folk', '') : head('Your people', '<p>That person isn\'t on the list any more.</p>'); };
+
+// ── Memberships: Castaway Club level and DVC, set once and used to start every new trip ──
+// S.my syncs to people who edit as one record, "me~U~me". Nothing is built in here: this repo is public.
+const MY = { club: '', dvc: false, resort: '' };
+const cleanMy = m => ({ club: ['silver', 'gold', 'plat', 'pearl'].includes((m || {}).club) ? m.club : '', dvc: !!(m || {}).dvc, resort: typeof (m || {}).resort === 'string' ? m.resort.slice(0, 60) : '' });
+// Only once something is set here or shared, so a phone that hasn't heard yet can't send out blanks.
+const flatMy = () => S.my.club || S.my.dvc || S.my.resort || keysOf(SY.shadow).has('me~U~me') ? Object.fromEntries(FIELDS_OF.U.map(f => ['me~U~me/' + f, JSON.stringify(S.my[f])])) : {};
+const mergeMy = () => { if (!keysOf(SY.shadow).has('me~U~me')) return S.my; const o = {}; FIELDS_OF.U.forEach(f => { const v = SY.shadow['me~U~me/' + f]; try { if (v) o[f] = JSON.parse(v[0]); } catch (e) {} }); return cleanMy(o); };
+
+// DVC resorts at Walt Disney World, and the word that picks each out of a name someone typed. Checked December 2026.
+const DVC_WDW = { 'Animal Kingdom Villas': /animal kingdom|jambo|kidani/i, 'Bay Lake Tower': /bay lake/i, 'Beach Club Villas': /beach club/i, 'BoardWalk Villas': /board ?walk/i, 'Boulder Ridge Villas': /boulder/i, 'Cabins at Fort Wilderness': /fort wilderness/i, 'Copper Creek Villas': /copper/i, 'Grand Floridian Villas': /floridian/i, 'Lakeshore Lodge': /lakeshore/i, 'Old Key West': /key west/i, 'Polynesian Villas': /polynesian|island tower/i, 'Riviera Resort': /riviera/i, 'Saratoga Springs': /saratoga/i };
+const DVC_AWAY = ['Aulani', 'Disneyland Hotel Villas', 'Grand Californian Villas', 'Hilton Head Island', 'Vero Beach'];
+const dvcName = s => Object.keys(DVC_WDW).find(k => DVC_WDW[k].test(s || '')) || '';
+const homeAtWdw = () => S.my.dvc ? dvcName(S.my.resort) : '';   // blank when home is somewhere else, since other resorts book at 7 months
+const isHomeResort = name => !!homeAtWdw() && dvcName(name) === homeAtWdw();
+
+// Starts off a place that's new to a trip. Anything already chosen on the trip stays.
+function useMemberships(t, ks) {
+  if (ks.includes('dcl') && !t.club) t.club = S.my.club;
+  if (ks.includes('wdw') && S.my.dvc && !t.dvc && !(t.parts.hotel || []).length) { t.dvc = true; t.dvcHome = !!homeAtWdw(); t.pkg = false; }
+}
+// Upcoming trips this would change: cruises with no level picked, and DVC stays whose hotel says which window they book in.
+const catchUp = my => S.trips.filter(t => mine(t) && endOf(t) >= today_()).map(t => {
+  const stay = t.dvc && (t.parts.hotel || []).find(x => isDvc(t, x) && dvcName(x.x)), home = my.dvc && dvcName(my.resort), want = stay && home ? dvcName(stay.x) === home : t.dvcHome;
+  return { t, club: places(t).includes('dcl') && !t.club && my.club, home: want !== t.dvcHome ? want : null };
+}).filter(x => x.club || x.home !== null);
+
+SHEETS.memberships = () => { const m = S.my, pick = (l, a) => a.map(n => `<option ${n === m.resort ? 'selected' : ''}>${E(n)}</option>`).join('');
+  return head('Memberships', `<form data-f="memberships"><p class="dim">Set these once. New trips start with them, and you can still change any trip.</p>
+    <b class="cap">Disney Cruise</b><div class="grp"><label>Castaway Club<select name="club">${Object.entries(CLUB).map(([k, c]) => `<option value="${k}" ${k === m.club ? 'selected' : ''}>${k ? c[0] : 'Not a member yet'}</option>`).join('')}</select></label></div>
+    <b class="cap">Disney Vacation Club</b><div class="grp"><label class="sw"><span>DVC member</span><input type="checkbox" name="dvc" id="mdvc" ${m.dvc ? 'checked' : ''}></label><label id="mres" ${m.dvc ? '' : 'hidden'}>Home resort<select name="resort"><option value="">Choose</option><optgroup label="Walt Disney World">${pick('', Object.keys(DVC_WDW))}</optgroup><optgroup label="Elsewhere">${pick('', DVC_AWAY)}</optgroup></select></label></div>
+    <p class="dim">New Disney World trips start as a DVC stay at your home resort. Pick another hotel and the checklist switches to the 7 month date.</p>
+    ${tick('catch', 'Update upcoming trips too', true)}<p class="dim">Fills in cruises with no level picked, and matches DVC hotels to the right date. Levels you already picked stay.</p><button class="go">Save</button></form>`); };

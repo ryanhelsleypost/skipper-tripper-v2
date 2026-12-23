@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-23-10';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Home Resort Rubber Ducky';
+const VERSION = '2026-12-23-11';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Members Lounge Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -328,15 +328,15 @@ const mkGuest = () => ({ id: newId(), name: '', age: '', likes: '', allergy: '',
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch (e) {}
-  if (!raw) return { v: 1, cur: '', tab: 'plan', trips: [], folk: [] };
-  try { const j = JSON.parse(raw), y = j.sync || {}; SY = /^[A-Z2-9]{16}$/.test(y.code) ? { code: y.code, shadow: y.shadow || {}, dirty: y.dirty || {}, clock: y.clock || 0, fresh: !!y.fresh } : { code: '', shadow: {}, dirty: {}, clock: y.clock || 0, fresh: false }; return { v: 1, cur: String(j.cur || ''), tab: j.tab || 'plan', trips: (j.trips || []).map(cleanTrip), folk: cleanFolk(j.folk) }; }
-  catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (_) {} return { v: 1, cur: '', tab: 'plan', trips: [], folk: [] }; }
+  if (!raw) return { v: 1, cur: '', tab: 'plan', trips: [], folk: [], my: { ...MY } };
+  try { const j = JSON.parse(raw), y = j.sync || {}; SY = /^[A-Z2-9]{16}$/.test(y.code) ? { code: y.code, shadow: y.shadow || {}, dirty: y.dirty || {}, clock: y.clock || 0, fresh: !!y.fresh } : { code: '', shadow: {}, dirty: {}, clock: y.clock || 0, fresh: false }; return { v: 1, cur: String(j.cur || ''), tab: j.tab || 'plan', trips: (j.trips || []).map(cleanTrip), folk: cleanFolk(j.folk), my: cleanMy(j.my) }; }
+  catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (_) {} return { v: 1, cur: '', tab: 'plan', trips: [], folk: [], my: { ...MY } }; }
 }
 // Loads what's saved here. An older version may have received fields it couldn't show, so synced trips are read back
 // from the synced copy; otherwise those fields would look blank and be sent out as cleared.
 function start() {
   S = load(); if (!SY.code || SY.fresh) return;
-  const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id)); S.trips = [...shared, ...S.trips.filter(t => !ids.has(t.id))]; S.folk = mergeFolk(); settle();
+  const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id)); S.trips = [...shared, ...S.trips.filter(t => !ids.has(t.id))]; S.folk = mergeFolk(); S.my = mergeMy(); settle();
 }
 function toast(msg, undo) {
   $('#toast span').textContent = msg; $('#toast button').hidden = !undo; $('#toast').hidden = false;

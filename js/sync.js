@@ -9,6 +9,7 @@ const FIELDS_OF = {
   T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'drinkKid', 'palo', 'paloN', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat', 'club', 'conc', 'dvc', 'dvcHome', 'resort', 'pkg', 'checkIn'],
   M: ['s', 'on'],
   H: ['name', 'kid', 'dob', 'pass', 'passIss', 'passExp', 'ktn', 'dl', 'ins', 'med', 'c1', 'c1p', 'c2', 'c2p', 'note'],   // one of your people, under "folk" and not a trip; never in guestView
+  U: ['club', 'dvc', 'resort'],                                                  // memberships, one record under "me"
   // M is a planning checklist row ticked or skipped
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'eeh', 'eehT', 'eehE', 'park', 'hours', 'checked', 'n'],
@@ -105,7 +106,7 @@ function applyShared(first) {
   const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id));
   S.trips = [...shared, ...keep.filter(t => !ids.has(t.id))];
   if (!S.trips.some(t => t.id === S.cur)) S.cur = (S.trips[0] || {}).id || '';
-  S.folk = mergeFolk(); settle(); lastKeys = keysOf({ ...flatten(shared), ...flatFolk(rebuildFolk(SY.shadow)) }); prev = null;   // Undo would also undo the other phone's change
+  S.folk = mergeFolk(); S.my = mergeMy(); settle(); lastKeys = keysOf({ ...flatten(shared), ...flatFolk(rebuildFolk(SY.shadow)) }); prev = null;   // Undo would also undo the other phone's change
   if (!$('#toast button').hidden) $('#toast').hidden = true;
   save(); gentleDraw();
 }
