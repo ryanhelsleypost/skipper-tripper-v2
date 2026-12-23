@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-23-8';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Palo Brunch Rubber Ducky';
+const VERSION = '2026-12-23-9';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Passport Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -304,7 +304,7 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   ['vessel', 'route', 'home', 'room'].forEach(k => { out[k] = str(t[k]); }); out.pat = time(t.pat);
   // What the planning checklist goes by, and its ticks and skips
   out.club = ['silver', 'gold', 'plat', 'pearl'].includes(t.club) ? t.club : ''; ['conc', 'dvc', 'dvcHome', 'pkg'].forEach(k => { out[k] = !!t[k]; }); out.resort = ['y', 'n'].includes(t.resort) ? t.resort : ''; out.checkIn = id_(t.checkIn);
-  out.marks = arr(t.marks).map(m => ({ id: id_(m.id), s: ['done', 'skip'].includes(m.s) ? m.s : '' })).filter(m => m.id);
+  out.marks = arr(t.marks).map(m => ({ id: id_(m.id), s: ['done', 'skip'].includes(m.s) ? m.s : '', on: /^\d{4}-\d\d-\d\d$/.test(m.on) ? m.on : '' })).filter(m => m.id);
   out.repack = !!t.repack;   // the packing list was cleared to pack for home
   if (t.sample) out.sample = true;
   if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }
@@ -327,15 +327,15 @@ const mkGuest = () => ({ id: newId(), name: '', age: '', likes: '', allergy: '',
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch (e) {}
-  if (!raw) return { v: 1, cur: '', tab: 'plan', trips: [] };
-  try { const j = JSON.parse(raw), y = j.sync || {}; SY = /^[A-Z2-9]{16}$/.test(y.code) ? { code: y.code, shadow: y.shadow || {}, dirty: y.dirty || {}, clock: y.clock || 0, fresh: !!y.fresh } : { code: '', shadow: {}, dirty: {}, clock: y.clock || 0, fresh: false }; return { v: 1, cur: String(j.cur || ''), tab: j.tab || 'plan', trips: (j.trips || []).map(cleanTrip) }; }
-  catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (_) {} return { v: 1, cur: '', tab: 'plan', trips: [] }; }
+  if (!raw) return { v: 1, cur: '', tab: 'plan', trips: [], folk: [] };
+  try { const j = JSON.parse(raw), y = j.sync || {}; SY = /^[A-Z2-9]{16}$/.test(y.code) ? { code: y.code, shadow: y.shadow || {}, dirty: y.dirty || {}, clock: y.clock || 0, fresh: !!y.fresh } : { code: '', shadow: {}, dirty: {}, clock: y.clock || 0, fresh: false }; return { v: 1, cur: String(j.cur || ''), tab: j.tab || 'plan', trips: (j.trips || []).map(cleanTrip), folk: cleanFolk(j.folk) }; }
+  catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (_) {} return { v: 1, cur: '', tab: 'plan', trips: [], folk: [] }; }
 }
 // Loads what's saved here. An older version may have received fields it couldn't show, so synced trips are read back
 // from the synced copy; otherwise those fields would look blank and be sent out as cleared.
 function start() {
   S = load(); if (!SY.code || SY.fresh) return;
-  const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id)); S.trips = [...shared, ...S.trips.filter(t => !ids.has(t.id))]; settle();
+  const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id)); S.trips = [...shared, ...S.trips.filter(t => !ids.has(t.id))]; S.folk = mergeFolk(); settle();
 }
 function toast(msg, undo) {
   $('#toast span').textContent = msg; $('#toast button').hidden = !undo; $('#toast').hidden = false;

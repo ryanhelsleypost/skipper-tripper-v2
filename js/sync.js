@@ -7,7 +7,9 @@ const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 
 const FIELDS_OF = {
   T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'drinkKid', 'palo', 'paloN', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat', 'club', 'conc', 'dvc', 'dvcHome', 'resort', 'pkg', 'checkIn'],
-  M: ['s'],                                                                     // a planning checklist row ticked or skipped
+  M: ['s', 'on'],
+  H: ['name', 'kid', 'dob', 'pass', 'passIss', 'passExp', 'ktn', 'dl', 'ins', 'med', 'c1', 'c1p', 'c2', 'c2p', 'note'],   // one of your people, under "folk" and not a trip; never in guestView
+  // M is a planning checklist row ticked or skipped
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'eeh', 'eehT', 'eehE', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
@@ -63,11 +65,11 @@ function rebuild(shadow) {
 // Where reading the shared copy gave a different value than it holds (say, a detail only a newer version understands),
 // that is this version tidying up, not an edit. It's remembered so it isn't sent back over the original.
 let tidied = {};
-function settle() { tidied = {}; Object.entries(flatten(S.trips)).forEach(([p, v]) => { const s = SY.shadow[p]; if (s && s[0] !== v) tidied[p] = v; }); }
+function settle() { tidied = {}; Object.entries(flatAll()).forEach(([p, v]) => { const s = SY.shadow[p]; if (s && s[0] !== v) tidied[p] = v; }); }
 
 // Called on every save: works out which fields changed here and queues them.
 function noteLocal() {
-  const flat = flatten(S.trips), keys = keysOf(flat);
+  const flat = flatAll(), keys = keysOf(flat);
   if (!SY.code || SY.fresh) { lastKeys = keys; return; }   // just joined: wait to see what's shared before sending anything
   const set = (p, v) => { SY.shadow[p] = [v, stamp()]; SY.dirty[p] = 1; delete tidied[p]; };
   // A field a newer version added is blank here only because this phone hasn't heard about it yet, not because someone
@@ -103,7 +105,7 @@ function applyShared(first) {
   const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id));
   S.trips = [...shared, ...keep.filter(t => !ids.has(t.id))];
   if (!S.trips.some(t => t.id === S.cur)) S.cur = (S.trips[0] || {}).id || '';
-  settle(); lastKeys = keysOf(flatten(shared)); prev = null;   // Undo would also undo the other phone's change
+  S.folk = mergeFolk(); settle(); lastKeys = keysOf({ ...flatten(shared), ...flatFolk(rebuildFolk(SY.shadow)) }); prev = null;   // Undo would also undo the other phone's change
   if (!$('#toast button').hidden) $('#toast').hidden = true;
   save(); gentleDraw();
 }
@@ -145,7 +147,7 @@ function connect() {
   stream = listen('st2e-' + SY.code + '/r', (path, data) => {
     const first = !ready, hit = takeIn(path, data); ready = true; setSync('ok');
     if (hit || (first && SY.fresh)) applyShared(first); else save();
-    if (first) { watchTicks(); soon(50); }
+    if (first) { watchTicks(); soon(50); gatherFolk(); }
   }, s => { if (s !== 'ok') ready = false; setSync(s); });
 }
 function soon(ms = 700) { showSync(); clearTimeout(sendTimer); sendTimer = setTimeout(send, ms); }

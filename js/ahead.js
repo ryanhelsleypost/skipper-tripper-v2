@@ -17,7 +17,7 @@ function monthsBack(s, n) {
   return [iso(new Date(y, m - 1 - n, day)), day < d];
 }
 const markOf = (t, id) => (t.marks.find(m => m.id === id) || {}).s || '';
-function setMark(t, id, s) { const m = t.marks.find(m => m.id === id); if (m) m.s = s; else t.marks.push({ id, s }); }
+function setMark(t, id, s) { const m = t.marks.find(m => m.id === id); const on = s ? today_() : ''; if (m) Object.assign(m, { s, on }); else t.marks.push({ id, s, on }); }
 
 // The day Walt Disney World starts: the one picked, else the hotel's check-in, else the first park day.
 function wdwIn(t) {
@@ -69,10 +69,10 @@ function ahead(t) {
   const bag = t.parts.pack || [];
   add('pack', 'todo', 'Packing', addDays(t.start, -14), { a: t.parts.pack ? 'part' : 'sheet', v: t.parts.pack ? 'pack' : 'parts', auto: bag.length > 0 && bag.every(x => x.ok) && 'All packed', note: bag.length ? `${bag.filter(x => x.ok).length} of ${bag.length} packed` : 'No list yet' });
   return out.map(m => {
-    const at = m.time ? eastern(m.date, m.time) : null, day = at ? iso(at) : m.date, w = dayDiff(day, today), mark = markOf(t, m.id);   // midnight Eastern is the evening before out west
+    const at = m.time ? eastern(m.date, m.time) : null, day = at ? iso(at) : m.date, w = dayDiff(day, today), mark = markOf(t, m.id), on = (t.marks.find(x => x.id === m.id) || {}).on;   // midnight Eastern is the evening before out west
     const come = at ? now >= at : m.kind === 'last' || m.kind === 'due' ? w < 0 : w <= 0;
     const state = mark === 'skip' ? 'skip' : mark === 'done' || m.auto ? 'done' : !come ? 'ahead' : m.kind === 'last' || today > m.until ? 'past' : m.kind === 'due' ? 'late' : 'now';
-    return { ...m, at, day, w, state };
+    return { ...m, at, day, w, state, on: mark ? on : '' };
   }).sort((a, b) => a.day.localeCompare(b.day) || (a.at || 0) - (b.at || 0));
 }
 const aheadDate = m => {   // with the year, unless today, the date and the trip all share one
@@ -105,11 +105,12 @@ SHEETS.ahead = () => {
   const t = trip(), l = ahead(t), left = l.filter(isLeft), rest = l.filter(m => !isLeft(m)), wdw = resorts(t).includes('wdw'), sea = places(t).includes('dcl'), stay = (t.parts.hotel || []).find(x => isDvc(t, x)), months = left.length > 10;
   const row = m => {
     const tone = m.state === 'late' || m.state === 'now' || (m.state === 'ahead' && m.w <= 7) ? 'hot' : m.w <= 30 ? 'warm' : '', done = m.state === 'done', name = E(m.name);
-    const when = isLeft(m) ? inDays(m) : m.state === 'done' ? 'Done' : m.state === 'skip' ? 'Skipped' : 'Passed';
-    return `<li id="ah_${m.id}" class="${done ? 'ok' : isLeft(m) ? 'no' : 'gone'}"><button class="mk" data-a="mark" data-v="${m.id}" aria-pressed="${done}" aria-label="Done: ${name}" ${m.auto ? 'disabled' : ''}><i aria-hidden="true">${done ? '✓' : isLeft(m) ? '✕' : '–'}</i></button>
+    const when = isLeft(m) ? inDays(m) : { done: 'Checked off', skip: 'Skipped', past: 'Passed' }[m.state];
+    return `<li id="ah_${m.id}" class="${done ? 'ok' : isLeft(m) ? 'no' : 'gone'}"><button class="mk" data-a="mark" data-v="${m.id}" aria-pressed="${done}" aria-label="Done: ${name}" ${m.auto ? 'disabled' : ''}><i aria-hidden="true">${done ? '✓' : isLeft(m) ? '✕' : m.state === 'skip' ? '»' : '–'}</i></button>
       <span class="f"><span class="top">${m.href ? `<a href="${m.href}" target="_blank" rel="noopener">${name}</a>` : `<button class="nm" data-a="${m.a}" data-v="${E(m.v)}">${name}</button>`}<b class="cd ${isLeft(m) ? tone : ''}">${when}</b></span>
-      <span class="low"><span><span class="when">${aheadDate(m)}</span>${m.auto || (isLeft(m) && m.note) ? `<small>${E(m.auto || m.note)}</small>` : ''}</span>${m.auto || done || m.state === 'past' ? '' : `<button class="txt" data-a="markSkip" data-v="${m.id}" aria-label="${m.state === 'skip' ? 'Bring back' : 'Skip'}: ${name}">${m.state === 'skip' ? 'Bring back' : 'Skip'}</button>`}</span></span></li>`;
+      <span class="low"><span><span class="when">${aheadDate(m)}</span>${m.auto || (isLeft(m) && m.note) || m.on ? `<small>${E(m.auto || (isLeft(m) ? m.note : (done ? 'Checked off ' : 'Skipped ') + fmt(m.on, { month: 'short', day: 'numeric' })))}</small>` : ''}</span>${m.auto || done || m.state === 'past' ? '' : `<button class="txt" data-a="markSkip" data-v="${m.id}" aria-label="${m.state === 'skip' ? 'Bring back' : 'Skip'}: ${name}">${m.state === 'skip' ? 'Bring back' : 'Skip'}</button>`}</span></span></li>`;
   };
+  const got = k => rest.filter(m => m.state === k), group = (k, name, open) => (g => g.length ? `<details class="arest" ${open ? 'open' : ''}><summary>${name} (${g.length})</summary><ul class="ahead">${g.map(row).join('')}</ul></details>` : '')(got(k));
   let last = ''; const list = left.map(m => { const k = fmt(m.day, { month: 'long', year: 'numeric' }), h = months && k !== last ? `<li class="mo"><h3>${k}</h3></li>` : ''; last = k; return h + row(m); }).join('');
   const sw = (k, label, on) => tick(k, label, on, 'data-c="ahead"'), made = t.club || t.conc || t.dvc || t.pkg || t.resort || t.checkIn;
   const picks = `${sea ? `<label>Castaway Club<select name="club" data-c="ahead">${Object.entries(CLUB).map(([k, c]) => `<option value="${k}" ${k === t.club ? 'selected' : ''}>${c[0]}</option>`).join('')}</select></label>${sw('conc', 'Concierge stateroom', t.conc)}` : ''}
@@ -117,7 +118,8 @@ SHEETS.ahead = () => {
     <label>Disney World check-in<select name="checkIn" data-c="ahead"><option value="">${t.checkIn ? 'Work it out for me' : dayLabel(t, wdwIn(t))}</option>${t.days.map((d, i) => `<option value="${E(d.id)}" ${d.id === t.checkIn ? 'selected' : ''}>${dayLabel(t, i)}</option>`).join('')}</select></label>` : ''}`;
   return head('Planning checklist', `<div class="g">${(sea || wdw) ? `<details class="aset" ${aheadOpen ?? !made ? 'open' : ''}><summary>What applies to this trip</summary><div class="g">${picks}</div></details>` : ''}
     ${sea && !cruiseSpan(t) ? '<p class="warn">Set the cruise dates in Edit trip to see cruise dates here.</p>' : ''}
+    <div class="sum tally">${[[left.length, 'To go'], [got('done').length, 'Checked off'], [got('skip').length, 'Skipped']].map(([n, l]) => `<div><b>${n}</b><span class="dim">${l}</span></div>`).join('')}</div>
     <ul class="ahead">${list || '<li class="dim">Nothing left to do.</li>'}</ul>
-    ${rest.length ? `<details class="arest"><summary>Done, skipped and passed (${rest.length})</summary><ul class="ahead">${rest.map(row).join('')}</ul></details>` : ''}
+    ${group('done', 'Checked off', true)}${group('skip', 'Skipped', true)}${group('past', 'Passed without a tick', false)}
     <p class="dim">Rules checked December 2026. Disney can change them, so confirm on your booking.</p></div>`);
 };
