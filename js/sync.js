@@ -6,7 +6,8 @@
 const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 
 const FIELDS_OF = {
-  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat'],
+  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat', 'club', 'conc', 'dvc', 'dvcHome', 'resort', 'pkg', 'checkIn'],
+  M: ['s'],                                                                     // a planning checklist row ticked or skipped
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'eeh', 'eehT', 'eehE', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
@@ -35,7 +36,7 @@ function flatten(trips) {
     put(t, 'T', 't', t);
     t.days.forEach(d => { put(t, 'D', d.id, ordered(d)); d.items.forEach(x => put(t, 'I', x.id, { ...ordered(x), day: d.id })); });
     Object.keys(t.parts).forEach(k => { put(t, 'P', k, { on: 1 }); t.parts[k].forEach(x => put(t, 'L', x.id, { ...ordered(x), part: k })); });
-    t.costs.forEach(c => put(t, 'C', c.id, ordered(c))); t.exps.forEach(e => put(t, 'E', e.id, ordered(e))); t.pays.forEach(p => put(t, 'Y', p.id, ordered(p))); t.info.forEach(p => put(t, 'X', p.id, p));
+    t.costs.forEach(c => put(t, 'C', c.id, ordered(c))); t.exps.forEach(e => put(t, 'E', e.id, ordered(e))); t.pays.forEach(p => put(t, 'Y', p.id, ordered(p))); t.info.forEach(p => put(t, 'X', p.id, p)); t.marks.forEach(m => put(t, 'M', m.id, m));
     t.fish.groups.forEach(g => { put(t, 'G', g.id, ordered(g)); g.gifts.forEach(x => put(t, 'F', x.id, { ...ordered(x), group: g.id })); });
     t.fish.cabins.forEach(c => put(t, 'B', c.id, ordered(c)));
   });
@@ -54,7 +55,7 @@ function rebuild(shadow) {
     const parts = {}; list('P').filter(p => p.on).forEach(p => { parts[p.id] = list('L').filter(x => x.part === p.id).map(x => ({ ...x, day: dayOk(x.day) ? x.day : '' })); });
     return cleanTrip({ ...b.T[0], id: tid, parts,
       days: b.D.map(d => ({ ...d, items: list('I').filter(x => x.day === d.id || (d.id === last && !dayOk(x.day))) })),
-      costs: list('C'), pays: list('Y'), info: list('X'), exps: list('E').map(e => ({ ...e, day: dayOk(e.day) ? e.day : last })),
+      costs: list('C'), pays: list('Y'), info: list('X'), marks: list('M'), exps: list('E').map(e => ({ ...e, day: dayOk(e.day) ? e.day : last })),
       fish: { groups: list('G').map(g => ({ ...g, gifts: list('F').filter(x => x.group === g.id) })), cabins: list('B') } });
   });
 }

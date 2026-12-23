@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-23-3';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Mix and Match Rubber Ducky';
+const VERSION = '2026-12-23-4';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Countdown Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -71,7 +71,7 @@ const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: 
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, both: false, stay: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
 const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], pass: '', passEach: null, hops: [], ship: '', port: '', ashore: '', aboard: '', tender: false, night: '', memo: '', eeh: false, eehT: '', eehE: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', memo: '', due: '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], pays: [], fish: { groups: [], cabins: [] }, people: [], names: [], info: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], pays: [], fish: { groups: [], cabins: [] }, people: [], names: [], info: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', club: '', conc: false, dvc: false, dvcHome: false, resort: '', pkg: false, checkIn: '', marks: [], ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -279,6 +279,9 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   out.info = arr(t.info).map(p => ({ id: id_(p.id), ...Object.fromEntries(Object.keys(INFO).map(k => [k, INFO[k] === 'date' ? (/^\d{4}-\d\d-\d\d$/.test(p[k]) ? p[k] : '') : str(p[k])])) })).filter(p => p.id);
   out.board = id_(t.board); out.leave = id_(t.leave);   // day ids, so they move with the trip
   ['vessel', 'route', 'home', 'room'].forEach(k => { out[k] = str(t[k]); }); out.pat = time(t.pat);
+  // What the planning checklist goes by, and its ticks and skips
+  out.club = ['silver', 'gold', 'plat', 'pearl'].includes(t.club) ? t.club : ''; ['conc', 'dvc', 'dvcHome', 'pkg'].forEach(k => { out[k] = !!t[k]; }); out.resort = ['y', 'n'].includes(t.resort) ? t.resort : ''; out.checkIn = id_(t.checkIn);
+  out.marks = arr(t.marks).map(m => ({ id: id_(m.id), s: ['done', 'skip'].includes(m.s) ? m.s : '' })).filter(m => m.id);
   out.repack = !!t.repack;   // the packing list was cleared to pack for home
   if (t.sample) out.sample = true;
   if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }

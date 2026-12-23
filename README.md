@@ -32,6 +32,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Costs can carry a note.** Editors only; guests never get it.
 - **A round-trip fare** goes on one flight with "Price is for the round trip" on; the flight back then doesn't count as missing a price.
 - **Plan opens with a box** of what's left to do (red X, or green tick when done; the name is the link) and where the money stands. Packing joins it two weeks out.
+- **Planning checklist** (`js/ahead.js`) works out booking windows and deadlines from the trip's dates, in Eastern time with Pacific beside it. Editors only: never in `guestView`, the printout or the calendar file. Ticks and skips are their own synced records (`marks`), kept by a fixed id. Only near ones join To do: windows from two weeks before to a week after opening, payments from 30 days out, last days from two weeks out. A missed payment shows as overdue; a missed "last day to cancel" just moves to Passed. Rules were checked in December 2026.
 - **"Add to this day"** is on every day: a park (not at sea or in port), a flight, or transportation.
 - **The calendar gives each park its own color** (`TONES`); everything about the cruise is blue and travel is red. A day with several parts, such as off the ship, a park and a flight, is cut top to bottom in the order it happens (`dayParts`).
 - **Adding travel** is Flight or Transportation. Transportation asks what you're booking, then what it's for, and fills in the form (`ride` in `js/sheets.js`).
@@ -51,7 +52,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 
 ## How it's put together
 
-Plain files, no build step. `js/core.js` has the data shape and saving, `js/views.js` the four screens, `js/fish.js` Fish Extender and the sheet reader, `js/out.js` printing, calendar and weather, `js/sheets.js` the slide-up forms, `js/actions.js` buttons, forms and start-up. Every change goes through `change()`, which saves, redraws and allows undo.
+Plain files, no build step. `js/core.js` has the data shape and saving, `js/views.js` the four screens, `js/fish.js` Fish Extender and the sheet reader, `js/out.js` printing, calendar and weather, `js/sheets.js` the slide-up forms, `js/ahead.js` the planning checklist, `js/actions.js` buttons, forms and start-up. Every change goes through `change()`, which saves, redraws and allows undo.
 
 Data is saved in the browser under `skipper-tripper-v2`, with a backup file for moving it.
 

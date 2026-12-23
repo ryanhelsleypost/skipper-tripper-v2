@@ -1,0 +1,120 @@
+// The planning checklist: booking windows and deadlines worked out from the trip's dates. For editors only.
+// Rules checked December 2026 against Disney's own pages. If Disney changes one, change it here.
+// Ticks and skips are kept by id (t.marks), so never rename an id; the wording can change freely.
+const CLUB = { '': ['First-time', 75, 30], silver: ['Silver', 90, 33], gold: ['Gold', 105, 35], plat: ['Platinum', 120, 38], pearl: ['Pearl', 123, 40] };   // name, days before sailing for activities, and for online check-in
+const CONCIERGE = [130, 40];
+const WDW_SITE = 'https://disneyworld.disney.go.com/', DCL_SITE = 'https://disneycruise.disney.go.com/', DVC_SITE = 'https://disneyvacationclub.disney.go.com/';
+
+// The moment a window opens, given Eastern time. Disney goes by Eastern whatever phone you're on.
+function eastern(day, hm) {
+  const [y, m, d] = day.split('-').map(Number), [h, n] = hm.split(':').map(Number);
+  for (const off of [4, 5]) { const at = new Date(Date.UTC(y, m - 1, d, h + off, n)); if (+new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(at) === h) return at; }
+  return new Date(Date.UTC(y, m - 1, d, h + 5, n));
+}
+// Calendar months back. A day that month doesn't have becomes its last day.
+function monthsBack(s, n) {
+  const [y, m, d] = s.split('-').map(Number), last = new Date(y, m - n, 0).getDate(), day = Math.min(d, last);
+  return [iso(new Date(y, m - 1 - n, day)), day < d];
+}
+const markOf = (t, id) => (t.marks.find(m => m.id === id) || {}).s || '';
+function setMark(t, id, s) { const m = t.marks.find(m => m.id === id); if (m) m.s = s; else t.marks.push({ id, s }); }
+
+// The day Walt Disney World starts: the one picked, else the hotel stay around the first park day, else that park day.
+function wdwIn(t) {
+  const picked = t.days.findIndex(d => d.id === t.checkIn); if (picked >= 0) return picked;
+  const p = t.days.findIndex(d => parksOf(d).some(x => PARKS.wdw.includes(x) || WATER.includes(x))), at = id => t.days.findIndex(d => d.id === id);
+  const stays = (t.parts.hotel || []).filter(x => x.stay && at(x.day) >= 0).map(x => [at(x.day), at(x.stay.out)]).sort((a, b) => a[0] - b[0]);
+  if (p < 0) return stays.length ? stays[0][0] : 0;
+  const s = stays.filter(([i, j]) => i <= p && (j < 0 || j >= p)).at(-1);
+  return s ? s[0] : p;
+}
+const onProperty = t => t.resort ? t.resort === 'y' : t.dvc || (t.parts.hotel || []).some(x => x.stay);
+
+// Every milestone for the trip, soonest first.
+// kind: open = a booking window; due = a payment, overdue once missed; last = the last day for something, simply gone afterwards; todo = best done by then.
+function ahead(t) {
+  if (t.guestOf) return [];
+  const out = [], add = (id, kind, name, date, o) => out.push({ id, kind, name, date, time: '', note: '', until: t.start, ...o });
+  const now = new Date(), today = today_(), wdw = resorts(t).includes('wdw'), span = places(t).includes('dcl') && cruiseSpan(t), end = endOf(t);
+  const cost = n => t.costs.find(c => c.name === n), site = href => ({ href });
+  if (t.parts.cruise || t.kind === 'other' || t.kind === 'dcl') {
+    const l = infoPeople(t).map(p => infoOf(t, p.id)), set = l.filter(p => p && p.passExp), bad = set.filter(p => passNote(t, p)).length;
+    add('passport', 'todo', 'Check passports', monthsBack(t.start, 6)[0], { a: 'sheet', v: 'info', auto: l.length > 0 && l.length >= people(t) && set.length === l.length && !bad && 'Everyone\'s is good for this trip',
+      note: bad ? `${plural(bad, 'passport')} on file ${bad === 1 ? 'expires' : 'expire'} too soon` : (t.kind === 'other' ? 'If you\'re leaving the country. ' : '') + 'Best if good for 6 months after the trip.' });
+  }
+  const fl = t.parts.flight || [], fd = fl.map(x => t.days.findIndex(d => d.id === x.day)).filter(i => i >= 0), back = fd.length ? dateOf(t, Math.max(...fd)) : end;
+  add('flights', 'open', 'Flights home go on sale', addDays(back, -331), { a: 'tab', v: 'travel', auto: fl.length > 0 && fl.every(x => x.ok) && 'Flights booked', note: `American and Delta. United opens ${fmt(addDays(back, -337), { month: 'short', day: 'numeric' })}. Southwest opens in batches.` });
+  if (wdw) {
+    const at = dateOf(t, wdwIn(t)), home = onProperty(t), hotel = cost('Hotel'), firstPark = t.days.findIndex(d => parksOf(d).some(x => PARKS.wdw.includes(x)));
+    if (t.dvc) {
+      const n = t.dvcHome ? 11 : 7, [d, short] = monthsBack(at, n);
+      add(t.dvcHome ? 'dvchome' : 'dvcany', 'open', t.dvcHome ? 'DVC home resort booking' : 'DVC booking at any resort', d, { time: '08:00', until: at, ...site(DVC_SITE), auto: (t.parts.hotel || []).some(x => x.stay && x.ok && x.day === t.days[wdwIn(t)].id) && 'Booked', note: `${n} months before check-in, up to 7 nights at once. Phones open at 9:00 AM ET.${short ? ' Confirm the date on the DVC site.' : ''}` });
+      add('dvccancel', 'last', 'Last day to change or cancel DVC', addDays(at, -31), { ...site(DVC_SITE), note: 'After this, points go into a Holding Account.' });
+    }
+    add('dining', 'open', 'Disney World dining', addDays(at, -60), { time: '06:00', until: end, ...site(WDW_SITE + 'dining/'), note: home ? 'Book your whole stay, up to 10 nights. Tours and extras open too.' : 'For your first day. Each later day opens a day later.' });
+    if (t.pkg) add('wdwpay', 'due', 'Disney World package final payment', (hotel && hotel.due) || addDays(at, -30), { until: at, a: hotel ? 'cost' : 'tab', v: hotel ? hotel.id : 'money', inMoney: !!(hotel && hotel.due), auto: hotel && isPaid(t, hotel) && 'Paid', note: 'Also the last day to cancel for a full refund.' });
+    if (home) {
+      add('wdwin', 'todo', 'Disney World online check-in', addDays(at, -7), { lead: 23, until: at, ...site(WDW_SITE), note: 'Any time before you arrive; Disney suggests a week ahead.' });
+      if (!t.dvc && !t.pkg) add('roomcancel', 'last', 'Last day to cancel the hotel free', addDays(at, -8), { a: 'part', v: 'hotel', note: 'For a room booked on its own. Later costs one night.' });
+      const mail = addDays(at, -11), byMail = today <= mail;
+      add('band', 'last', byMail ? 'Order MagicBand+ to your home' : 'Order MagicBand+ to the hotel', byMail ? mail : addDays(at, -6), { ...site(WDW_SITE), note: byMail ? 'Optional. After this they go to your hotel\'s front desk.' : 'Optional. Last day to order before you arrive.' });
+    }
+    const lane = home ? at : firstPark >= 0 ? dateOf(t, firstPark) : at;
+    add('lanes', 'open', 'Lightning Lane', addDays(lane, home ? -7 : -3), { time: '07:00', until: end, ...site(WDW_SITE + 'lightning-lane-passes/'), note: home ? 'Buy for your whole stay, up to 14 days.' : 'Three days before your ticket starts.' });
+  }
+  if (span) {
+    const sail = dateOf(t, span[0]), nights = span[1] - span[0], fare = cost('Cruise fare'), pay = (fare && fare.due) || addDays(sail, nights >= 6 ? -120 : -90), paid = !!fare && isPaid(t, fare);
+    const club = CLUB[t.club], act = addDays(sail, -(t.conc ? CONCIERGE[0] : club[1])), who = t.conc ? 'Concierge' : club[0];
+    add('cruisepay', 'due', 'Cruise final payment', pay, { until: sail, a: fare ? 'cost' : 'part', v: fare ? fare.id : 'cruise', inMoney: !!(fare && fare.due), auto: paid && 'Paid', note: fare && fare.due ? '' : `${nights >= 6 ? 120 : 90} days before sailing. Confirm on your booking.` });
+    add('cruiseact', 'open', 'Cruise activities', act, { time: '00:00', until: sail, ...site(DCL_SITE), note: `Excursions, Palo, spa. ${who} date.${t.conc ? ' Email your requests at midnight or call from 8:00 AM ET.' : ''}${!paid && act <= pay ? ' You must be paid in full first, so pay before your final payment is due.' : !paid ? ' Must be paid in full.' : ''}` });
+    if (t.vessel !== 'Disney Adventure') add('royal', 'open', 'Royal Gathering tickets', addDays(sail, -30), { time: '00:00', until: sail, ...site(DCL_SITE), note: 'Free princess meet and greet. Goes fast.' });
+    add('cruisein', 'open', 'Cruise online check-in', addDays(sail, -(t.conc ? CONCIERGE[1] : club[2])), { time: '00:01', until: addDays(sail, -1), ...site(DCL_SITE), note: `Pick your port arrival time. ${who} date. Finish by the day before you sail.` });
+  }
+  const bag = t.parts.pack || [];
+  add('pack', 'todo', 'Packing', addDays(t.start, -14), { a: t.parts.pack ? 'part' : 'sheet', v: t.parts.pack ? 'pack' : 'parts', auto: bag.length > 0 && bag.every(x => x.ok) && 'All packed', note: bag.length ? `${bag.filter(x => x.ok).length} of ${bag.length} packed` : 'No list yet' });
+  return out.map(m => {
+    const at = m.time ? eastern(m.date, m.time) : null, day = at ? iso(at) : m.date, w = dayDiff(day, today), mark = markOf(t, m.id);   // midnight Eastern is the evening before out west
+    const come = at ? now >= at : m.kind === 'last' || m.kind === 'due' ? w < 0 : w <= 0;
+    const state = mark === 'skip' ? 'skip' : mark === 'done' || m.auto ? 'done' : !come ? 'ahead' : m.kind === 'last' || today > m.until ? 'past' : m.kind === 'due' ? 'late' : 'now';
+    return { ...m, at, day, w, state };
+  }).sort((a, b) => a.day.localeCompare(b.day) || (a.at || 0) - (b.at || 0));
+}
+const aheadDate = m => {
+  const o = { weekday: 'short', month: 'short', day: 'numeric', ...(m.date.slice(0, 4) !== today_().slice(0, 4) && { year: 'numeric' }) };
+  if (!m.at) return fmt(m.date, o);
+  const west = f => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', ...f }).format(m.at), eve = +west({ day: 'numeric' }) !== toDate(m.date).getDate();
+  return `${fmt(m.date, o)}, ` + `${clock(m.time)} ET (${eve ? west({ weekday: 'short' }) + ' ' : ''}${west({ hour: 'numeric', minute: '2-digit' })} PT)`.replace(/ (?!\()/g, '\u00a0');
+};
+const inDays = m => m.state === 'late' ? 'Overdue' : m.state === 'now' ? (m.kind === 'open' ? 'Open now' : 'Do it now') : m.w <= 0 ? 'Today' : m.w === 1 ? 'Tomorrow' : 'In ' + m.w + ' days';
+const isLeft = m => ['ahead', 'now', 'late'].includes(m.state);
+
+// The few that belong in To do right now. Packing and payments with a date in Money are already there.
+const aheadSoon = t => endOf(t) < today_() ? [] : ahead(t).filter(m => isLeft(m) && m.id !== 'pack' && !(m.id === 'passport' && t.kind === 'other' && !t.parts.cruise) && !m.inMoney && (m.kind === 'open' ? m.w <= 14 && m.w >= -7 : m.w <= (m.lead ?? (m.kind === 'due' ? 30 : 14))));
+
+function aheadRow(t) {   // the way in, under the boxes on Plan
+  if (t.guestOf || endOf(t) < today_()) return '';
+  const l = ahead(t).filter(isLeft), n = l.filter(m => m.w <= 30).length, next = l.find(m => m.state !== 'now') || l[0];
+  return `<button class="day alt aheadgo" data-a="ahead"><span class="f"><h3>Planning checklist</h3><span class="dim">${[n && n + ' coming up', next ? `Next: ${E(next.name)}, ${inDays(next).toLowerCase()}` : 'All done'].filter(Boolean).join('. ')}</span></span><span class="txt">Open</span></button>`;
+}
+
+let aheadOpen = null;   // whether the choices are unfolded; null means decide by whether any were made
+SHEETS.ahead = () => {
+  const t = trip(), l = ahead(t), left = l.filter(isLeft), rest = l.filter(m => !isLeft(m)), wdw = resorts(t).includes('wdw'), sea = places(t).includes('dcl'), months = left.length > 10;
+  const row = m => {
+    const tone = m.state === 'late' || m.state === 'now' || (m.state === 'ahead' && m.w <= 7) ? 'hot' : m.w <= 30 ? 'warm' : '', done = m.state === 'done', name = E(m.name);
+    const when = isLeft(m) ? inDays(m) : m.state === 'done' ? 'Done' : m.state === 'skip' ? 'Skipped' : 'Passed';
+    return `<li id="ah_${m.id}" class="${done ? 'ok' : isLeft(m) ? 'no' : 'gone'}"><button class="mk" data-a="mark" data-v="${m.id}" aria-pressed="${done}" aria-label="Done: ${name}" ${m.auto ? 'disabled' : ''}><i aria-hidden="true">${done ? '✓' : isLeft(m) ? '✕' : '–'}</i></button>
+      <span class="f"><span class="top">${m.href ? `<a href="${m.href}" target="_blank" rel="noopener">${name}</a>` : `<button class="nm" data-a="${m.a}" data-v="${E(m.v)}">${name}</button>`}<b class="cd ${isLeft(m) ? tone : ''}">${when}</b></span>
+      <span class="low"><span><span class="when">${aheadDate(m)}</span>${m.auto || (isLeft(m) && m.note) ? `<small>${E(m.auto || m.note)}</small>` : ''}</span>${m.auto || done || m.state === 'past' ? '' : `<button class="txt" data-a="markSkip" data-v="${m.id}" aria-label="${m.state === 'skip' ? 'Bring back' : 'Skip'}: ${name}">${m.state === 'skip' ? 'Bring back' : 'Skip'}</button>`}</span></span></li>`;
+  };
+  let last = ''; const list = left.map(m => { const k = fmt(m.day, { month: 'long', year: 'numeric' }), h = months && k !== last ? `<li class="mo"><h3>${k}</h3></li>` : ''; last = k; return h + row(m); }).join('');
+  const sw = (k, label, on) => tick(k, label, on, 'data-c="ahead"'), made = t.club || t.conc || t.dvc || t.pkg || t.resort || t.checkIn;
+  const picks = `${sea ? `<label>Castaway Club<select name="club" data-c="ahead">${Object.entries(CLUB).map(([k, c]) => `<option value="${k}" ${k === t.club ? 'selected' : ''}>${c[0]}</option>`).join('')}</select></label>${sw('conc', 'Concierge stateroom', t.conc)}` : ''}
+    ${wdw ? `${sw('dvc', 'DVC stay', t.dvc)}${t.dvc ? sw('dvcHome', 'At your home resort', t.dvcHome) : ''}${sw('resort', 'Staying at a Disney World hotel', onProperty(t))}${t.dvc ? '' : sw('pkg', 'Booked as a vacation package', t.pkg)}
+    <label>Disney World check-in<select name="checkIn" data-c="ahead"><option value="">${t.checkIn ? 'Work it out for me' : dayLabel(t, wdwIn(t))}</option>${t.days.map((d, i) => `<option value="${E(d.id)}" ${d.id === t.checkIn ? 'selected' : ''}>${dayLabel(t, i)}</option>`).join('')}</select></label>` : ''}`;
+  return head('Planning checklist', `<div class="g">${(sea || wdw) ? `<details class="aset" ${aheadOpen ?? !made ? 'open' : ''}><summary>What applies to this trip</summary><div class="g">${picks}</div></details>` : ''}
+    ${sea && !cruiseSpan(t) ? '<p class="warn">Set the cruise dates in Edit trip to see cruise dates here.</p>' : ''}
+    <ul class="ahead">${list || '<li class="dim">Nothing left to do.</li>'}</ul>
+    ${rest.length ? `<details class="arest"><summary>Done, skipped and passed (${rest.length})</summary><ul class="ahead">${rest.map(row).join('')}</ul></details>` : ''}
+    <p class="dim">Rules checked December 2026. Disney can change them, so confirm on your booking.</p></div>`);
+};

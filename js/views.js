@@ -60,7 +60,7 @@ function tripCounts(t) {
 function vPlan(t) {
   const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks' && !TRAVEL.includes(k));
   const months = [...new Set([t.start, endOf(t)].map(x => fmt(x, { month: 'long', year: 'numeric' })))];
-  return `${board(t)}
+  return `${board(t)}${aheadRow(t)}
   <section><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>${(l => l.length ? `<div class="sum counts">${l.map(([n, x]) => `<div><b>${n}</b><span class="dim">${x}</span></div>`).join('')}</div>` : '')(tripCounts(t))}
     <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="tab" data-v="travel">Travel <small>${(l => l.length ? l.filter(x => x.ok).length + ' of ' + l.length + ' booked' : 'add details')(TRAVEL.flatMap(k => t.parts[k] || []))}</small></button>${t.guestOf ? '' : `<button data-a="sheet" data-v="info">Personal info <small>${t.info.length ? t.info.length + ' of ' + infoPeople(t).length + ' added' : 'add details'}</small></button>`}<button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day' : 'set amounts'}</small></button></div></section>
   <section class="cal"><div class="row"><h2 class="f">${months.join(' to ')}</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><div class="wk" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<span>${x}</span>`).join('')}</div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => dayCard(t, d, i, i === n)).join('')}</ul></section>`;
@@ -164,7 +164,9 @@ function itemRow(t, x, extra = '') {
 }
 function todo(t) {
   const out = [], add = (ok, a, v, name, note) => out.push({ ok, a, v, name, note }), w = dayDiff(t.start, today_());
-  t.costs.filter(c => c.due && !c.onTrip && !isPaid(t, c) && dayDiff(c.due, today_()) <= 30).sort((a, b) => a.due.localeCompare(b.due)).forEach(c => add(false, 'cost', c.id, 'Pay for ' + c.name, [owed(t, c) ? $c(owed(t, c)) : '', owed(t, c) ? dueText(c).replace(/^./, x => x.toLowerCase()) : dueText(c)].filter(Boolean).join(', ')));
+  const dated = []; aheadSoon(t).forEach(m => dated.push([m.day, false, 'ahead', m.id, m.name, m.state === 'ahead' ? (m.kind === 'open' ? 'Opens ' : m.kind === 'due' ? 'Due ' : 'By ') + aheadDate(m) : m.state === 'late' ? 'Overdue, was due ' + aheadDate(m) : inDays(m)]));
+  t.costs.filter(c => c.due && !c.onTrip && !isPaid(t, c) && dayDiff(c.due, today_()) <= 30).forEach(c => dated.push([c.due, false, 'cost', c.id, 'Pay for ' + c.name, [owed(t, c) ? $c(owed(t, c)) : '', owed(t, c) ? dueText(c).replace(/^./, x => x.toLowerCase()) : dueText(c)].filter(Boolean).join(', ')]));
+  dated.sort((a, b) => a[0].localeCompare(b[0])).forEach(x => add(...x.slice(1)));
   if (!TRAVEL.some(k => (t.parts[k] || []).length)) add(false, 'tab', 'travel', 'Getting there', 'No flights or transportation yet');
   Object.keys(PARTS).forEach(k => {
     const l = t.parts[k]; if (!l || k === 'parks' || k === 'cruise' || (TRAVEL.includes(k) && !l.length)) return;

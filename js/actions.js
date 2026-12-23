@@ -9,7 +9,7 @@ const twice = (b, el, warning, fn) => { const k = b.a + b.v; if (armed === k) { 
 
 // Sheets opened from a day or a list go back to it when they're done.
 let behind = null;
-const from = () => { if (sheet && ['ride', 'addTo'].includes(sheet[0])) return; behind = sheet && ['day', 'part'].includes(sheet[0]) ? [...sheet] : null; };
+const from = () => { if (sheet && ['ride', 'addTo'].includes(sheet[0])) return; behind = sheet && ['day', 'part', 'ahead'].includes(sheet[0]) ? [...sheet] : null; };
 const finish = () => { const b = behind; behind = null; if (b) open_(...b); else close_(); };
 
 const ACT = {
@@ -32,6 +32,9 @@ const ACT = {
   sample: () => { change('Sample trip added', () => { const t = sampleTrip(); S.trips.push(t); S.cur = t.id; }); go('show'); },
 
   hoursOk: b => { change('Hours marked as checked today', t => { const d = t.days.find(d => d.id === b.v); [d, ...d.hops].forEach(p => { if (p.hours) p.checked = today_(); }); }); again(); },
+  ahead: b => { aheadOpen = null; open_('ahead', b.v); const r = b.v && $('#ah_' + b.v); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('here'); } },
+  mark: b => { const on = markOf(trip(), b.v) === 'done'; change(on ? 'Back on the list' : 'Marked done', t => setMark(t, b.v, on ? '' : 'done')); again(); },
+  markSkip: b => { const on = markOf(trip(), b.v) === 'skip'; change(on ? 'Back on the list' : 'Skipped', t => setMark(t, b.v, on ? '' : 'skip')); again(); },
   addTo: b => { from(); open_('addTo', b.v); },
   addPark: b => {
     change('', t => { const d = t.days.find(d => d.id === b.v), rest = parkList(t).filter(p => !parksOf(d).includes(p))[0] || '';
@@ -331,6 +334,7 @@ function lostBy(t) {
 }
 
 const CHANGE = {
+  ahead: el => { const k = el.name, v = el.type === 'checkbox' ? el.checked : el.value; aheadOpen = true; change('', t => { t[k] = k === 'resort' ? (v ? 'y' : 'n') : v; if (k === 'dvc' && v) t.pkg = false; }); setTimeout(again); },
   cost: el => {
     const c = trip().costs.find(c => c.name === el.value);
     if (el.checked && !c) change('', t => t.costs.push(mkCost(el.value)));
