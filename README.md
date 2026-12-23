@@ -30,6 +30,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 
 - **Restoring a backup never loses changes quietly.** If a trip here differs from the file, it says what would be lost and asks. Guests can't restore over their copy.
 - **Costs can carry a note.** Editors only; guests never get it.
+- **A round-trip fare** goes on one flight with "Price is for the round trip" on; the flight back then doesn't count as missing a price.
 - **Cruise days** hold the port (picked or typed), all ashore and all aboard times, a tender switch and the evening's theme. The ship, route, home port, stateroom and port arrival time are under Cruise. Guests see all of it except the stateroom.
 - **Any day can carry a note.** Editors only.
 - **Ticketed events** (After Hours and parties) are picked on a park day, with a start time and a price for the group, and add up in Event tickets.

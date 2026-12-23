@@ -10,7 +10,7 @@ const FIELDS_OF = {
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
-  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'n'],                  // a flight, hotel, packing... line
+  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'n'],                  // a flight, hotel, packing... line
   C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'n'],
   E: ['day', 'cost', 'amt', 'note', 'item', 'n'],
   G: ['name', 'who', 'n'], F: ['group', 'x', 'qty', 'done', 'n'],

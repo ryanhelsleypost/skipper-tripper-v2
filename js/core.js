@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-16';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Captain Rubber Ducky';
+const VERSION = '2026-12-22-17';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Round Trip Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -65,7 +65,7 @@ const CALC = { 'Meals and snacks': 'meals', 'Crew tips': 'tips', 'Drinks': 'drin
 const MEALS = { b: ['Breakfast', '08:00'], l: ['Lunch', '12:30'], d: ['Dinner', '18:00'], s: ['Snacks', ''] };
 
 const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: false, budget: null, meal: '', ll: '', auto: false, res: false, conf: '', fee: null, ...o });
-const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
+const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, both: false, ...o });   // f holds a flight's or ride's details; fee is for everyone
 const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], pass: '', passEach: null, hops: [], ship: '', port: '', ashore: '', aboard: '', tender: false, night: '', memo: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', memo: '', onTrip: ON_TRIP.includes(name), ...o });
 const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', ...o });
@@ -193,7 +193,9 @@ const rideTitle = f => f.type === 'rental' ? ['Rental car', f.company, f.from &&
 const TRAVEL_COST = { 'Flights': 'flight', 'Rental car': 'car', 'Rides': 'ride' };
 const travelSum = (t, c) => { const l = (t.parts[TRAVEL_COST[c.name]] || []).filter(x => x.fee != null); return l.length ? sum(l, x => x.fee) : null; };
 // How many of the bookings or events behind a cost have no price, and where to price them.
-const unpriced = (t, c) => (isEvent(c) ? t.days.flatMap(d => d.items).filter(x => x.kind === 'event') : TRAVEL_COST[c.name] ? (t.parts[TRAVEL_COST[c.name]] || []).filter(x => !(x.f && x.f.type === 'own')) : []).filter(x => x.fee == null).length;
+// both: the price on this flight is for the round trip, so the flight back needs none.
+const inRoundTrip = (t, x) => x.fee == null && !!x.f && (t.parts.flight || []).some(y => y !== x && y.both && y.fee != null && y.f && y.f.from === x.f.to && y.f.to === x.f.from);
+const unpriced = (t, c) => (isEvent(c) ? t.days.flatMap(d => d.items).filter(x => x.kind === 'event') : TRAVEL_COST[c.name] ? (t.parts[TRAVEL_COST[c.name]] || []).filter(x => !(x.f && x.f.type === 'own') && !inRoundTrip(t, x)) : []).filter(x => x.fee == null).length;
 const takesOver = (t, c) => TRAVEL_COST[c.name] ? (travelSum(t, c) == null ? 'Travel' : '') : isEvent(c) && eventBudget(t) == null ? 'your park days' : '';
 // A clock time some minutes earlier: ["05:15", days earlier].
 const before = (t, mins) => { const [h, m] = t.split(':').map(Number); let n = h * 60 + m - mins, back = 0; while (n < 0) { n += 1440; back++; } return [String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'), back]; };
@@ -264,7 +266,7 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), type: DAY_TYPES[d.type] ? d.type : '', ship: SHIP_DAYS[d.ship] ? d.ship : '', port: str(d.port), ashore: time(d.ashore), aboard: time(d.aboard), tender: !!d.tender, night: str(d.night), memo: str(d.memo), skip: arr(d.skip).filter(k => MEALS[k]), pass: PASSES[d.pass] ? d.pass : '', passEach: n(d.passEach, null), hops: arr(d.hops).slice(0, 4).map(h => ({ park: str(h.park), t: time(h.t), hours: str(h.hours), checked: /^\d{4}-\d\d-\d\d$/.test(h.checked) ? h.checked : '' })), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',
     items: arr(d.items).map(x => mkItem(time(x.t), str(x.x), { n: n(x.n, 0), id: id_(x.id) || newId(), kind: str(x.kind), done: !!x.done, budget: n(x.budget, null), meal: MEALS[x.meal] ? x.meal : '', ll: str(x.ll), auto: !!x.auto, res: !!x.res, conf: str(x.conf), fee: n(x.fee, null) })) }));
   if (!out.days.length) out.days = [mkDay('Day 1')];
-  Object.keys(PARTS).forEach(k => { if (t.parts && t.parts[k]) out.parts[k] = arr(t.parts[k]).map(x => mkLine(str(x.x), { n: n(x.n, 0), fee: n(x.fee, null), f: x.f && (k === 'flight' || k === 'car' || k === 'ride') ? cleanDetails(k, x.f) : null, who: str(x.who), id: id_(x.id) || newId(), ok: !!x.ok, day: id_(x.day), t: time(x.t), done: !!x.done })); });
+  Object.keys(PARTS).forEach(k => { if (t.parts && t.parts[k]) out.parts[k] = arr(t.parts[k]).map(x => mkLine(str(x.x), { n: n(x.n, 0), fee: n(x.fee, null), both: !!x.both, f: x.f && (k === 'flight' || k === 'car' || k === 'ride') ? cleanDetails(k, x.f) : null, who: str(x.who), id: id_(x.id) || newId(), ok: !!x.ok, day: id_(x.day), t: time(x.t), done: !!x.done })); });
   out.costs = arr(t.costs).map(c => mkCost(c.name === 'Merch' ? 'Souvenirs and merch' : str(c.name), { n: n(c.n, 0), id: id_(c.id) || newId(), plan: n(c.plan, null), guess: !!c.guess, paid: !!c.paid, calc: str(c.calc), memo: typeof c.memo === 'string' ? c.memo : str(c.note), onTrip: !!c.onTrip }));
   out.exps = arr(t.exps).map(e => ({ n: n(e.n, 0), id: id_(e.id) || newId(), day: id_(e.day), cost: id_(e.cost), amt: n(e.amt, 0), note: str(e.note), item: id_(e.item) }));
   const f = t.fish || {};

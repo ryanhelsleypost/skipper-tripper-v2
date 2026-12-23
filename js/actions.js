@@ -238,7 +238,7 @@ const FORM = {
     change('Flight saved', t => {
       if (!t.parts.flight) setPart(t, 'flight', true);
       let x = b.v.startsWith('new') ? null : find(t, b.v); if (!x) t.parts.flight.push(x = mkLine(''));
-      Object.assign(x, { f, x: flightTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee) });
+      Object.assign(x, { f, x: flightTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee), both: !!o.both && num(o.fee) != null });
     }); finish();
   },
   ground: (o, b) => {
