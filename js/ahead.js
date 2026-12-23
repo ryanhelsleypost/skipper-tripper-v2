@@ -39,7 +39,7 @@ function ahead(t) {
       note: bad ? `${plural(bad, 'passport')} on file ${bad === 1 ? 'expires' : 'expire'} too soon` : (t.kind === 'other' ? 'If you\'re leaving the country. ' : '') + 'Best if good for 6 months after the trip.' });
   }
   const fl = t.parts.flight || [], fd = fl.map(x => t.days.findIndex(d => d.id === x.day)).filter(i => i >= 0), back = fd.length ? dateOf(t, Math.max(...fd)) : end;
-  add('flights', 'open', 'Flights home go on sale', addDays(back, -331), { a: 'tab', v: 'travel', auto: fl.length > 0 && fl.every(x => x.ok) && 'Flights booked', note: `American and Delta. United opens ${fmt(addDays(back, -337), { month: 'short', day: 'numeric' })}. Southwest opens in batches.` });
+  if (fl.length || !(t.parts.car || []).concat(t.parts.ride || []).length) add('flights', 'open', 'Flights home go on sale', addDays(back, -331), { a: 'tab', v: 'travel', auto: fl.length > 0 && fl.every(x => x.ok) && 'Flights booked', note: `American and Delta. United opens ${fmt(addDays(back, -337), { month: 'short', day: 'numeric' })}. Southwest opens in batches.` });
   if (wdw) {
     const at = dateOf(t, wdwIn(t)), home = onProperty(t), hotel = cost('Hotel'), firstPark = t.days.findIndex(d => parksOf(d).some(x => PARKS.wdw.includes(x)));
     if (t.dvc) {
@@ -75,8 +75,8 @@ function ahead(t) {
     return { ...m, at, day, w, state };
   }).sort((a, b) => a.day.localeCompare(b.day) || (a.at || 0) - (b.at || 0));
 }
-const aheadDate = m => {
-  const o = { weekday: 'short', month: 'short', day: 'numeric', ...(m.date.slice(0, 4) !== today_().slice(0, 4) && { year: 'numeric' }) };
+const aheadDate = m => {   // with the year, unless today, the date and the trip all share one
+  const o = { weekday: 'short', month: 'short', day: 'numeric', ...((m.date.slice(0, 4) !== today_().slice(0, 4) || m.date.slice(0, 4) !== trip().start.slice(0, 4)) && { year: 'numeric' }) };
   if (!m.at) return fmt(m.date, o);
   const west = f => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', ...f }).format(m.at), eve = +west({ day: 'numeric' }) !== toDate(m.date).getDate();
   return `${fmt(m.date, o)}, ` + `${clock(m.time)} ET (${eve ? west({ weekday: 'short' }) + ' ' : ''}${west({ hour: 'numeric', minute: '2-digit' })} PT)`.replace(/ (?!\()/g, '\u00a0');

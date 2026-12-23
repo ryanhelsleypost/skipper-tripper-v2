@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-23-5';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Full Steam Rubber Ducky';
+const VERSION = '2026-12-23-6';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Valet Parked Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -33,7 +33,7 @@ const balance = (budget, spent, tag = 'span') => {
   return g >= 0 ? `<${tag} class="left" aria-label="${$c(g)} left">(${$c(g)})</${tag}>` : `<${tag} class="over" aria-label="${$c(-g)} over budget">${$c(-g)}</${tag}>`;
 };
 
-const balanceWord = (budget, spent) => balance(budget, spent) + (Math.round((budget - spent) * 100) >= 0 ? ' left' : ' over');
+const balanceWord = (budget, spent) => balance(budget, spent).replace(/ aria-label="[^"]*"/, '') + (Math.round((budget - spent) * 100) >= 0 ? ' left' : ' over');
 
 const KINDS = { wdw: 'Walt Disney World', dlr: 'Disneyland', dcl: 'Disney Cruise', other: 'Somewhere else' };
 const PARKS = { wdw: ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kingdom'], dlr: ['Disneyland Park', 'California Adventure'] };
@@ -124,7 +124,7 @@ function tidyCruise(t, d) {
   if (!on) d.night = '';
 }
 // "7-night Western Caribbean", from the route and the dates.
-const sailing = t => [t.vessel, t.route && (t.nights ? t.nights + '-night ' : '') + t.route].filter(Boolean).join(', ');
+const sailing = t => [t.vessel, t.route && (t.nights && !/\d+\s*-?\s*nights?\b/i.test(t.route) ? t.nights + '-night ' : '') + t.route].filter(Boolean).join(', ');
 // The short version of a cruise day, for its card and headings.
 const shipFacts = (t, d) => [d.port && !d.title.includes(d.port) ? d.port : '', d.ashore && (shipDay(t, d) === 'debark' ? 'Off the ship ' : 'Ashore ') + clock(d.ashore), d.aboard && 'All aboard ' + clock(d.aboard), d.tender && 'Tender port', d.night].filter(Boolean).join(', ');
 
@@ -190,15 +190,18 @@ const eventBudget = t => { const l = t.days.flatMap(d => d.items).filter(x => x.
 const isEvent = c => c.name === 'Event tickets';
 const isExc = c => c.name === 'Excursions';
 // Transportation: rentals live in the car part, every other ride in the ride part.
-const RIDES = { rental: 'Rental car', share: 'Uber or taxi', shuttle: 'Shuttle or transfer', own: 'Own car', train: 'Train', other: 'Other' };
+const RIDES = { rental: 'Rental car', share: 'Uber or taxi', shuttle: 'Shuttle or transfer', own: 'Own car', train: 'Train', parking: 'Parking', other: 'Other' };
+const isLot = x => !!x.f && x.f.type === 'parking';   // dropped off one day and picked up another, like a rental the other way round
 const TRAVEL = ['flight', 'car', 'ride'];
-const rideTitle = f => f.type === 'rental' ? ['Rental car', f.company, f.from && f.endAt && f.from !== f.endAt ? `${f.from} to ${f.endAt}` : f.from ? 'from ' + f.from : ''].filter(Boolean).join(', ') : [f.company || RIDES[f.type], f.from && f.to ? `${f.from} to ${f.to}` : f.to ? 'to ' + f.to : f.from ? 'from ' + f.from : ''].filter(Boolean).join(', ');
-const TRAVEL_COST = { 'Flights': 'flight', 'Rental car': 'car', 'Rides': 'ride', 'Hotel': 'hotel' };
-const travelSum = (t, c) => { const l = (t.parts[TRAVEL_COST[c.name]] || []).filter(x => x.fee != null); return l.length ? sum(l, x => x.fee) : null; };
+const rideTitle = f => f.type === 'parking' ? (/parking/i.test(f.company) ? f.company : ['Parking', f.company].filter(Boolean).join(', ')) : f.type === 'rental' ? ['Rental car', f.company, f.from && f.endAt && f.from !== f.endAt ? `${f.from} to ${f.endAt}` : f.from ? 'from ' + f.from : ''].filter(Boolean).join(', ') : [f.company || RIDES[f.type], f.from && f.to ? `${f.from} to ${f.to}` : f.to ? 'to ' + f.to : f.from ? 'from ' + f.from : ''].filter(Boolean).join(', ');
+const TRAVEL_COST = { 'Flights': 'flight', 'Rental car': 'car', 'Rides': 'ride', 'Parking': 'ride', 'Hotel': 'hotel' };
+// The bookings behind a cost. Parking sits with the rides but has a cost of its own.
+const linesFor = (t, c) => (t.parts[TRAVEL_COST[c.name]] || []).filter(x => TRAVEL_COST[c.name] !== 'ride' || isLot(x) === (c.name === 'Parking'));
+const travelSum = (t, c) => { const l = linesFor(t, c).filter(x => x.fee != null); return l.length ? sum(l, x => x.fee) : null; };
 // How many of the bookings or events behind a cost have no price, and where to price them.
 // both: the price on this flight is for the round trip, so the flight back needs none.
 const inRoundTrip = (t, x) => x.fee == null && !!x.f && (t.parts.flight || []).some(y => y !== x && y.both && y.fee != null && y.f && y.f.from === x.f.to && y.f.to === x.f.from);
-const unpriced = (t, c) => (isEvent(c) ? t.days.flatMap(d => d.items).filter(x => x.kind === 'event') : TRAVEL_COST[c.name] ? (t.parts[TRAVEL_COST[c.name]] || []).filter(x => !(x.f && x.f.type === 'own') && !inRoundTrip(t, x) && (TRAVEL_COST[c.name] !== 'hotel' || (x.stay && !isDvc(t, x)))) : []).filter(x => x.fee == null).length;
+const unpriced = (t, c) => (isEvent(c) ? t.days.flatMap(d => d.items).filter(x => x.kind === 'event') : TRAVEL_COST[c.name] ? linesFor(t, c).filter(x => !(x.f && x.f.type === 'own') && !inRoundTrip(t, x) && (TRAVEL_COST[c.name] !== 'hotel' || (x.stay && !isDvc(t, x)))) : []).filter(x => x.fee == null).length;
 // DVC is one fact, whether it's switched on in the planning checklist or on a hotel. A stay marked DVC is it; with none marked,
 // it's the stay around the first park day. DVC stays are paid in points, so a blank price on one isn't missing.
 const WDW_PARKS = [...PARKS.wdw, ...WATER];
@@ -210,6 +213,9 @@ function wdwStay(t) {
 }
 const anyDvc = t => (t.parts.hotel || []).some(x => x.dvc);
 const isDvc = (t, x) => !!t.dvc && (x.dvc || (!anyDvc(t) && wdwStay(t) === x));
+// Food on the ship is in the fare, so with no other days there's nothing to budget for meals.
+const noMeals = t => !t.days.some(d => showsMeals(t, d));
+const notMissing = (t, c) => onPoints(t, c) || (c.calc === 'meals' && noMeals(t));
 const onPoints = (t, c) => c.name === 'Hotel' && !!t.dvc && costPlan(t, c) == null && (t.parts.hotel || []).filter(x => x.stay).every(x => isDvc(t, x));
 const takesOver = (t, c) => TRAVEL_COST[c.name] ? (travelSum(t, c) == null ? (c.name === 'Hotel' ? 'your hotels' : 'Travel') : '') : isEvent(c) && eventBudget(t) == null ? 'your park days' : '';
 // A clock time some minutes earlier: ["05:15", days earlier].

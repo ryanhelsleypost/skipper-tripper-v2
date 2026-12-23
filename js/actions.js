@@ -262,11 +262,13 @@ const FORM = {
     }); finish();
   },
   ground: (o, b) => {
-    const s = k => (o[k] || '').trim(), rental = o.type === 'rental';
-    const f = { type: o.type, company: s('company'), from: s('from'), to: rental ? '' : s('to'), mins: rental ? null : num(o.mins), endDay: rental ? s('endDay') : '', endT: rental ? s('endT') : '', endAt: rental ? s('endAt') : '', conf: s('conf'), notes: s('notes'), link: s('link') };
-    const di = id => trip().days.findIndex(d => d.id === id); if (rental && f.endDay && o.day && di(f.endDay) < di(o.day)) { toast('The return day needs to be on or after pickup.'); return; }
+    const s = k => (o[k] || '').trim(), rental = o.type === 'rental', lot = o.type === 'parking', two = rental || lot;
+    const f = { type: o.type, company: s('company'), from: s('from'), to: two ? '' : s('to'), mins: two ? null : num(o.mins), endDay: two ? s('endDay') : '', endT: two ? s('endT') : '', endAt: rental ? s('endAt') : '', conf: s('conf'), notes: s('notes'), link: s('link') };
+    const di = id => trip().days.findIndex(d => d.id === id); if (two && f.endDay && o.day && di(f.endDay) < di(o.day)) { toast(lot ? 'Pick-up needs to be on or after drop-off.' : 'The return day needs to be on or after pickup.'); return; }
     change('Saved', t => {
-      const k = rental ? 'car' : 'ride'; if (!t.parts[k]) setPart(t, k, true);
+      const k = rental ? 'car' : 'ride', others = (t.parts.ride || []).some(y => !isLot(y) && y.id !== b.v), cost = n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); };
+      if (lot) { t.parts.ride = t.parts.ride || []; cost('Parking'); if (!others) t.costs = t.costs.filter(c => c.name !== 'Rides' || c.plan != null || c.memo || t.exps.some(e => e.cost === c.id)); }   // parking alone needs no Rides line
+      else if (!t.parts[k]) setPart(t, k, true); else if (k === 'ride' && !others) cost('Rides');
       let x = b.v === 'new' ? null : find(t, b.v); if (!x) x = mkLine(''); TRAVEL.forEach(p => { if (t.parts[p]) t.parts[p] = t.parts[p].filter(y => y !== x); }); t.parts[k].push(x);   // a change of kind can move it between lists
       Object.assign(x, { f, x: rideTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee) });
     }); finish();
@@ -310,7 +312,7 @@ const FORM = {
   costNote: (o, b) => { change('Note saved', t => { t.costs.find(c => c.id === b.v).memo = o.note.trim(); }); close_(); },
   meals: o => { change('Meal amounts saved', t => { t.rates = { ...Object.fromEntries(Object.keys(MEALS).map(k => [k, num(o[k]) || null])), group: true }; if (!dailyRate(t)) t.rates = null; applyRates(t, !!o.reset); if (!t.rates) t.days.forEach(d => { d.items = d.items.filter(x => !(x.auto && x.x === MEALS[x.meal][0] && !wasLogged(t, x.id))); }); }); finish(); },
   ship: o => { change('Cruise details saved', t => { ['vessel', 'route', 'home', 'room'].forEach(k => { t[k] = o[k].trim(); }); t.pat = o.pat; }); finish(); },
-  cruiseCosts: o => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
+  cruiseCosts: (o, b) => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); const c = t.costs.find(c => c.id === b.v); if (c && !c.onTrip) c.paid = !!o.paid && costPlan(t, c) != null; }); close_(); },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
   group: (o, b) => { change('Saved', t => { const g = t.fish.groups.find(g => g.id === b.v); g.name = o.name.trim(); if ('who' in o) g.who = o.who; }); close_(); },
   cabin: (o, b, form) => {
@@ -375,6 +377,8 @@ document.addEventListener('input', e => {
   if (f.dataset.f === 'meals') mealTotal();
   if (f.dataset.f === 'day' && /^(a_|x_f|ev_f|lane$)/.test(e.target.name)) saveDay(Object.fromEntries(new FormData(f)), f.dataset.v);
 });
+// Say so when a note hits its limit, instead of quietly dropping the rest.
+document.addEventListener('input', e => { const m = e.target.maxLength; if (m >= 40 && e.target.value.length >= m) toast(`That's the limit here, ${m} characters. Anything past it is cut off.`); });
 document.addEventListener('input', e => { if (e.target.id === 'pa_' || e.target.id === 'pk_') rowsFromCounts(); });
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);
@@ -395,7 +399,7 @@ document.addEventListener('change', e => {
   if (el.id === 'gk') {   // a rental asks different questions: redraw, keeping what's typed
     const f = el.form, keep = Object.fromEntries(new FormData(f)), id = sheet[1], old = f.dataset.v;
     const wrap = document.createElement('div'); const x = old === 'new' ? null : find(trip(), old), t0 = trip(), hold = JSON.stringify(t0);
-    const tmp = mkLine('', { id: 'tmp', day: keep.day || '', t: keep.t || '', ok: !!keep.ok, fee: num(keep.fee), f: { ...GROUND, ...(x && x.f), ...Object.fromEntries(Object.keys(GROUND).filter(k => k in keep).map(k => [k, k === 'mins' ? num(keep[k]) : keep[k]])), type: el.value, company: '' } });
+    const tmp = mkLine('', { id: 'tmp', day: keep.day || '', t: keep.t || '', ok: !!keep.ok, fee: num(keep.fee), f: { ...GROUND, ...(x && x.f), ...Object.fromEntries(Object.keys(GROUND).filter(k => k in keep).map(k => [k, k === 'mins' ? num(keep[k]) : keep[k]])), type: el.value, company: el.value === 'rental' || f.elements.company.tagName === 'SELECT' ? '' : keep.company, ...(el.value === 'parking' && !keep.endDay && { endDay: t0.days.at(-1).id }) } });
     const had = t0.parts.ride; t0.parts.ride = [tmp]; wrap.innerHTML = SHEETS.ground('tmp'); if (had) t0.parts.ride = had; else delete t0.parts.ride;
     const nf = wrap.querySelector('form'); nf.dataset.v = old; const del = nf.querySelector('[data-a=delItem]'); if (del) { if (old === 'new') del.remove(); else del.dataset.v = old; } f.replaceWith(nf); return;
   }
