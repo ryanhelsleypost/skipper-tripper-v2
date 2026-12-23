@@ -19,6 +19,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Prices are for the whole group**, Lightning Lane and excursions included. Only the crew tip and drink rates are per person.
 - **Transportation is entered once, on the Travel tab.** Flights, rentals and rides show on their day, in the run of show, and add up in Money. Nothing is added for you. Guests never see prices, confirmation numbers, seats, notes or links.
 - **Costs are picked from a list** (`COST_PICKS` in `js/places.js`), each starting blank.
+- **Phone first, with a real desktop layout.** From 1000px wide the page gets a side menu, a calendar, several columns, and sheets as a panel beside the page. "One column" in the header turns it off on that device. Styles sit under `.wide` in `app.css`; use `isWide()` in code.
 - **Each kind of day shows only what it needs.** Travel: that day's transportation. Park: hours, Lightning Lane, meals. Water park: hours and meals. Cruise: what's happening, plus excursions, no meals.
 - **Several parks in a day** are `hops` on the day. Travel, embarkation and disembarkation days can take parks too.
 - **Park hours start as the usual ones for that month** (2026, in `js/places.js`), shown as "Usually", until someone enters or confirms real ones.

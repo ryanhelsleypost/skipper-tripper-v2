@@ -11,6 +11,7 @@ const from = () => { behind = sheet && ['day', 'part'].includes(sheet[0]) ? [...
 const finish = () => { const b = behind; behind = null; if (b) open_(...b); else close_(); };
 
 const ACT = {
+  layout: () => { close_(); oneColumn = !oneColumn; try { localStorage.setItem(KEY + '-layout', oneColumn ? 'one' : ''); } catch (e) {} draw(); },
   tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; from(); open_(b.v); },
   part: b => TRAVEL.includes(b.v) ? go('travel') : open_('part', b.v), day: b => { behind = null; open_('day', b.v); }, edit: b => { from(); const t = trip(), k = TRAVEL.find(k => (t.parts[k] || []).some(x => x.id === b.v)); open_(k === 'flight' ? 'flight' : k ? 'ground' : 'edit', b.v); }, ground: b => { from(); open_('ground', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
   cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && isLane(c) && laneBudget(trip()) != null ? 'lanes' : c && isExc(c) && excBudget(trip()) != null ? 'excs' : c && c.calc === 'meals' ? 'meals' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
@@ -276,13 +277,19 @@ const CHANGE = {
 };
 
 // The only buttons that do anything while a guest's trip is open.
-const GUEST_OK = ['step', 'addPerson', 'dropPerson', 'setAge', 'tab', 'close', 'trips', 'sheet', 'pickTrip', 'look', 'filter', 'jump', 'undo', 'update', 'sample', 'lineOk', 'cabinDone', 'fishGroup', 'printFish', 'whoAmI', 'iAm', 'startSync', 'stopSync', 'sendCode', 'export', 'leave'];
+const GUEST_OK = ['step', 'addPerson', 'dropPerson', 'setAge', 'tab', 'close', 'trips', 'sheet', 'pickTrip', 'look', 'filter', 'jump', 'undo', 'update', 'sample', 'lineOk', 'cabinDone', 'fishGroup', 'printFish', 'layout', 'whoAmI', 'iAm', 'startSync', 'stopSync', 'sendCode', 'export', 'leave'];
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
+  if (el && sheet && !$('#d').matches(':modal') && !$('#d').contains(el) && !['undo', 'update'].includes(el.dataset.a)) {   // the page is live beside an open panel
+    if (unsaved) { toast('Save or close the open panel first.'); return; }
+    sheet = null;   // so what opens next doesn't go "back" to it
+  }
   if (el) { if (asGuest() && !GUEST_OK.includes(el.dataset.a)) return; if (!/^(del(Trip|Group)|stopSync|endGuests)$/.test(el.dataset.a)) armed = ''; ACT[el.dataset.a]({ a: el.dataset.a, v: el.dataset.v ?? '' }, el); }
   else if (e.target === $('#d') && e.clientY < $('#d').getBoundingClientRect().top) close_();
 });
 document.addEventListener('submit', e => { e.preventDefault(); if (asGuest() && !['join', 'newTrip'].includes(e.target.dataset.f)) return; FORM[e.target.dataset.f](Object.fromEntries(new FormData(e.target)), e.target.dataset, e.target); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && !$('#d').matches(':modal')) close_(); });
+document.addEventListener('input', e => { const f = e.target.form; if (f && $('#d').contains(f) && f.dataset.f !== 'day') unsaved = true; });
 document.addEventListener('input', e => {
   const f = e.target.form; if (!f || asGuest()) return;
   if (f.dataset.f === 'meals') mealTotal();

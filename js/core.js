@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-10';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Gold Rubber Ducky';
+const VERSION = '2026-12-22-11';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Purple Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -260,7 +260,7 @@ function load() {
 }
 function toast(msg, undo) {
   $('#toast span').textContent = msg; $('#toast button').hidden = !undo; $('#toast').hidden = false;
-  const el = $('#toast'), up = $('#d').open && el.showPopover;   // an open sheet covers everything else, so lift the message above it
+  const el = $('#toast'), up = $('#d').matches(':modal') && el.showPopover;   // an open sheet covers everything else, so lift the message above it
   if (el.showPopover && el.matches(':popover-open')) el.hidePopover();
   if (up) { el.setAttribute('popover', 'manual'); el.showPopover(); $('#d').addEventListener('close', () => el.removeAttribute('popover'), { once: true }); } else el.removeAttribute('popover');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 5000);

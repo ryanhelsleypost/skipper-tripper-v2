@@ -180,13 +180,15 @@ const SHEETS = {
   backup: () => head('Backup and restore', `<div class="g"><p>${SY.code ? 'Your trips are synced, and a' : 'Your trips are saved on this phone only until you turn on sync. A'} backup file keeps a copy you can restore here or on another phone.</p>${S.trips.length ? '<button class="go" data-a="export">Save a backup file</button>' : ''}<label>Restore from a file<input id="bk" type="file" accept=".json,application/json" data-c="restore" style="padding-top:9px"></label><p class="dim">Restoring adds trips. One you already have is replaced by the copy in the file.</p></div>`),
 };
 
+let unsaved = false;   // something typed in the open sheet that only Save keeps
 function open_(name, v) {
   sheet = [name, v ?? ''];
   const d = $('#d'); d.innerHTML = SHEETS[name](v ?? '');
   if ($('#ppl')) countPeople();
   if ($('#mtot')) mealTotal();
-  if (!d.open) d.showModal();
+  if (!d.open) isWide() ? d.show() : d.showModal();   // a panel beside the page leaves the page usable
+  unsaved = false;
   d.scrollTop = 0;   // after opening: a closed sheet can't scroll
 }
-function close_() { sheet = null; if ($('#d').open) $('#d').close(); }
+function close_() { sheet = null; unsaved = false; if ($('#d').open) $('#d').close(); }
 function again() { if (sheet) { const y = $('#d').scrollTop; open_(...sheet); $('#d').scrollTop = y; } }

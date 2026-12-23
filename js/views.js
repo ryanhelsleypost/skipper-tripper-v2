@@ -11,9 +11,17 @@ const TABS = ['plan', 'travel', 'show', 'today', 'money', 'fish', 'pack'];
 // Which tabs show: guests never get Plan or Money.
 const tabsFor = t => t.guestOf ? ['today', 'show', ...(t.parts.pack ? ['pack'] : []), ...(t.parts.fish ? ['fish'] : [])] : ['plan', 'travel', 'show', 'today', 'money'];
 
+// Big screens get a side menu, more columns, and sheets as a panel beside the page. The button in the header
+// switches back to one column; that choice stays on this device and is never synced.
+const roomy = matchMedia('(min-width:1000px)');
+let oneColumn = false; try { oneColumn = localStorage.getItem(KEY + '-layout') === 'one'; } catch (e) {}
+const isWide = () => roomy.matches && !oneColumn && !!trip();
+roomy.addEventListener('change', () => { if (S) draw(); });
+
 function draw() {
   drawnOn = today_();
-  const t = trip();
+  const t = trip(), wide = isWide();
+  document.body.classList.toggle('wide', wide); $('#lay').hidden = !roomy.matches || !t; $('#lay').textContent = wide ? 'One column' : 'Spread out';
   $('#nav').hidden = !t; $('#hd').className = t ? '' : 'none';
   if (!t) {
     document.body.classList.remove('guest');
@@ -28,7 +36,8 @@ function draw() {
   $('#tn').textContent = t.name;
   $('#ts').textContent = fmt(t.start, { month: 'short', day: 'numeric' }) + ' to ' + fmt(endOf(t), { month: 'short', day: 'numeric' }) + (i >= 0 ? `, day ${i + 1} of ${t.days.length}` : w > 0 ? `, ${plural(w, 'day')} to go` : ', finished');
   $('#art').innerHTML = t.parts.parks ? ART.park : t.parts.cruise ? ART.ship : ART.city;
-  $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: vMoney, fish: vFish, pack: vPack, travel: vTravel }[S.tab](t);
+  $('#m').dataset.tab = S.tab;
+  $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: wide ? t => ['costs', 'exps'].map(k => `<div>${vMoney(t, k)}</div>`).join('') : vMoney, fish: vFish, pack: vPack, travel: vTravel }[S.tab](t);
 }
 
 // ── Plan ──
@@ -55,11 +64,20 @@ function vPlan(t) {
   const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks' && !TRAVEL.includes(k));
   return `<section><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>${(l => l.length ? `<div class="sum counts">${l.map(([n, x]) => `<div><b>${n}</b><span class="dim">${x}</span></div>`).join('')}</div>` : '')(tripCounts(t))}
     <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="tab" data-v="travel">Travel <small>${(l => l.length ? l.filter(x => x.ok).length + ' of ' + l.length : 'add details')(TRAVEL.flatMap(k => t.parts[k] || []))}</small></button><button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day' : 'set amounts'}</small></button></div></section>
-  <section><div class="row"><h2 class="f">Days</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><ul class="days">${t.days.map((d, i) => {
+  <section><div class="row"><h2 class="f">Days</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => {
     const s = dateOf(t, i), all = dayAll(t, d), ll = all.filter(x => x.kind === 'll').length, ml = d.items.filter(x => x.meal), o = all.length - ll - ml.length;
     const bits = [typeOf(t, d) === 'cruise' && !isAuto(d) ? SHIP_DAYS[shipDay(t, d)] : '', o ? plural(o, 'plan') : ll || ml.length ? '' : 'Nothing planned', ml.length ? 'Meals ' + $c(sum(ml, x => x.budget)) : '', ll ? ll + ' Lightning Lane' : ''].filter(Boolean).join(', ');
-    return `<li class="${i === n ? 'now' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}"><span class="dt">${fmt(s, { weekday: 'short' })}<b>${toDate(s).getDate()}</b></span><span class="f"><h3>${E(d.title)}</h3><span class="dim">${bits}</span>${(t.parts.flight || []).filter(x => x.day === d.id).map(x => `<br><span class="dim">${E(x.x)}${x.t ? ', ' + clock(x.t) : ''}</span>`).join('')}${parksOf(d).length ? '<br>' + hoursNote([d, ...d.hops].find(p => p.park)) : ''}</span></button></li>`;
-  }).join('')}</ul></section>`;
+    const rows = isWide() ? showRows(t, d).filter(x => x.t && x.kind !== 'park') : [];
+    const peek = rows.length ? `<span class="peek">${rows.slice(0, 5).map(x => `<span class="k-${E(x.kind || 'plan')} ${x.done ? 'done' : ''}"><time>${clock(x.t)}</time> ${E(x.x)}</span>`).join('')}${rows.length > 5 ? `<span class="dim">${rows.length - 5} more</span>` : ''}</span>` : '';
+    return `<li class="${i === n ? 'now ' : ''}ty-${typeOf(t, d) || 'none'}"><button class="day" data-a="day" data-v="${E(d.id)}"><span class="dt">${fmt(s, { weekday: 'short' })}<b>${toDate(s).getDate()}</b></span><span class="f"><h3>${E(d.title)}</h3><span class="dim">${bits}</span>${(t.parts.flight || []).filter(x => x.day === d.id && (!isWide() || !x.t)).map(x => `<br><span class="dim">${E(x.x)}${x.t ? ', ' + clock(x.t) : ''}</span>`).join('')}${parksOf(d).length ? '<br>' + hoursNote([d, ...d.hops].find(p => p.park)) : ''}${peek}</span></button></li>`;
+  }).join('')}</ul></section>${isWide() ? planExtras(t) : ''}`;
+}
+
+// What a big screen has room for under the calendar.
+function planExtras(t) {
+  const open = stillOpen(t), aside = t.costs.filter(c => c.onTrip), ahead = t.costs.filter(c => !c.onTrip), logged = sum(t.exps, e => e.amt), set = sum(aside, c => costPlan(t, c));
+  return `<section><div class="row"><h2>Still open</h2></div><ul class="days">${open.map(x => `<li><button class="day" data-a="${x[0]}" data-v="${E(x[1])}"><span class="f">${E(x[2])}</span><span class="txt">Open</span></button></li>`).join('') || '<li class="it">Everything is set.</li>'}</ul></section>
+  <section><div class="row"><h2 class="f">Money</h2><button class="txt" data-a="tab" data-v="money">Open</button></div><table class="bt"><tbody>${[['Paid', $0(sum(ahead.filter(c => c.paid), c => costPlan(t, c)))], ['Still to pay', $0(sum(ahead.filter(c => !c.paid), c => costPlan(t, c)))], ['Set aside for the trip', $0(set)], ['Logged so far', $c(logged)], ['Left to spend', balance(set, logged)]].map(([l, n]) => `<tr><th scope="row">${l}</th><td>${n}</td></tr>`).join('')}</tbody></table></section>`;
 }
 
 // ── Run of show ──
@@ -91,10 +109,10 @@ function vShow(t) {
   <div class="wrap">${filters.map(([k, l]) => `<button class="${filter === k ? 'go' : 'alt'}" style="font-size:15px" data-a="filter" data-v="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
   ${t.days.map((d, i) => {
     const rows = showRows(t, d), plan = sum(d.items, x => x.kind === 'meal' ? x.budget : 0), spent = sum(dayExps(t, d), e => e.amt), dt = fmt(dateOf(t, i), { weekday: 'short', month: 'short', day: 'numeric' });
-    return `<div class="dh ${i === n ? 'on' : ''}" id="day${i}"><div class="f"><b>${dt}${/^Day \d+$/.test(d.title) ? '' : ', ' + E(d.title)}</b><small>Day ${i + 1}${i === n ? ', today' : ''}${plan ? `, meals ${$0(plan)} planned` : ''}${spent ? `, ${$0(spent)} spent` : ''}</small></div><button data-a="day" data-v="${E(d.id)}" aria-label="Add to ${dt}">Add</button></div>
+    return `<div class="sd"><div class="dh ${i === n ? 'on' : ''}" id="day${i}"><div class="f"><b>${dt}${/^Day \d+$/.test(d.title) ? '' : ', ' + E(d.title)}</b><small>Day ${i + 1}${i === n ? ', today' : ''}${plan ? `, meals ${$0(plan)} planned` : ''}${spent ? `, ${$0(spent)} spent` : ''}</small></div><button data-a="day" data-v="${E(d.id)}" aria-label="Add to ${dt}">Add</button></div>
     ${rows.map(x => `<button class="sr k-${E(x.kind || 'plan')} ${x.done ? 'done' : ''}" ${x.id ? `data-a="edit" data-v="${E(x.id)}"` : `data-a="${x.kind === 'park' ? 'day' : 'endDay'}" data-v="${E(d.id)}"`}><time>${x.label || (x.t ? clock(x.t) : x.kind === 'spent' ? '' : 'Any time')}</time><span class="ln"></span>
       <span><b>${E(x.x)}</b>${x.html || ''}${x.note ? `<em>${E(x.note)}</em> ` : ''}${x.warn ? `<span class="warn">${E(x.warn)}</span>` : ''}${x.budget != null && x.spent != null ? `<em>${$c(x.spent)} spent of ${$c(x.budget)}</em>` : ''}</span>
-      <span style="text-align:right">${x.budget != null ? balance(x.budget, x.spent || 0, 'b') + `<em>${x.budget >= (x.spent || 0) ? 'left' : 'over'}</em>` : x.spent != null ? `<b>${$c(x.spent)}</b><em>spent</em>` : ''}</span></button>`).join('') || `<p class="dim" style="padding:14px 0">${filter ? 'None this day.' : 'Wide open.'}</p>`}`;
+      <span style="text-align:right">${x.budget != null ? balance(x.budget, x.spent || 0, 'b') + `<em>${x.budget >= (x.spent || 0) ? 'left' : 'over'}</em>` : x.spent != null ? `<b>${$c(x.spent)}</b><em>spent</em>` : ''}</span></button>`).join('') || `<p class="dim" style="padding:14px 0">${filter ? 'None this day.' : 'Wide open.'}</p>`}</div>`;
   }).join('')}</section>`;
 }
 
@@ -153,11 +171,11 @@ function expenseForm(t, d) {
 }
 
 // ── Money ──
-function vMoney(t) {
+function vMoney(t, only) {   // the wide screen shows both halves side by side
   const rows = t.costs.map(c => ({ c, plan: costPlan(t, c), spent: costSpent(t, c) })), ahead = rows.filter(r => !r.c.onTrip), aside = rows.filter(r => r.c.onTrip);
   const blank = rows.filter(r => r.plan == null).length, setAside = sum(aside, r => r.plan), logged = sum(t.exps, e => e.amt);
-  const seg = `<div class="seg">${[['costs', 'Costs'], ['exps', 'Expenses']].map(([k, l]) => `<button class="${moneyView === k ? 'go' : 'alt'}" data-a="moneyView" data-v="${k}" aria-pressed="${moneyView === k}">${l}</button>`).join('')}</div>`;
-  if (moneyView === 'exps') {
+  const view = only || moneyView, seg = only ? '' : `<div class="seg">${[['costs', 'Costs'], ['exps', 'Expenses']].map(([k, l]) => `<button class="${moneyView === k ? 'go' : 'alt'}" data-a="moneyView" data-v="${k}" aria-pressed="${moneyView === k}">${l}</button>`).join('')}</div>`;
+  if (view === 'exps') {
     const head = n => `<thead><tr><th scope="col">${n}</th><th scope="col">Budgeted</th><th scope="col">Actual</th><th scope="col">Diff</th></tr></thead>`;
     const tr = (n, p, a, c) => `<tr class="${c || ''}"><th scope="row">${E(n)}</th><td>${p == null ? '' : $c(p)}</td><td>${$c(a)}</td><td>${p == null ? '' : balance(p, a)}</td></tr>`;
     return seg + `<section><table class="bt">${head('Whole trip')}<tbody>${tr('Total', setAside, logged, 'tot')}${aside.map(r => tr(r.c.name, r.plan ?? (r.spent ? 0 : null), r.spent)).join('')}</tbody></table><p class="dim" style="margin-top:10px"><span class="left">($20)</span> is money left. <span class="over">$10</span> is over budget.</p></section>
