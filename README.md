@@ -29,6 +29,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **No import from the old Skipper.** Trips start fresh here.
 
 - **Restoring a backup never loses changes quietly.** If a trip here differs from the file, it says what would be lost and asks. Guests can't restore over their copy.
+- **Packing on Today:** before the trip, during it while something is unpacked, and in the last two days with "Start repacking for home", which clears the ticks once (`repack` on the trip).
 - **The logo is our own riverboat with a khaki skipper at the wheel:** `logo.svg`, the header picture (`ART` in `js/views.js`), and a close-up for the icons.
 
 ## How it's put together

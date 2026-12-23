@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-22-12';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Khaki Rubber Ducky';
+const VERSION = '2026-12-22-13';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Suitcase Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -68,7 +68,7 @@ const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: 
 const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
 const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], pass: '', passEach: null, hops: [], ship: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', onTrip: ON_TRIP.includes(name), ...o });
-const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', ...o });
+const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], fish: { groups: [], cabins: [] }, people: [], names: [], guest: '', board: '', leave: '', repack: false, ...o });
 
 function setPart(t, k, on) {
   if (on) {
@@ -236,6 +236,7 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   out.people = arr(t.people).slice(0, 60).map((p, i) => ({ id: id_(p.id) || 'p' + i, name: str(p.name), kid: !!p.kid }));
   if (out.people.length) out.names = namesOf(out.people);
   out.board = id_(t.board); out.leave = id_(t.leave);   // day ids, so they move with the trip
+  out.repack = !!t.repack;   // the packing list was cleared to pack for home
   if (t.sample) out.sample = true;
   if (/^[A-Z2-9]{16}$/.test(t.guestOf)) { out.guestOf = t.guestOf; out.me = str(t.me); out.ticks = t.ticks && typeof t.ticks === 'object' ? t.ticks : {}; }
   if (t.rates && typeof t.rates === 'object') { const each = t.rates.group ? 1 : out.adults + out.kids; out.rates = { ...Object.fromEntries(Object.keys(MEALS).map(k => [k, Number.isFinite(t.rates[k]) ? t.rates[k] * each : null])), group: true }; }   // amounts saved before this were per person

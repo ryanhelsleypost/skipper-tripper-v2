@@ -135,6 +135,12 @@ function stillOpen(t) {
   const blank = t.costs.filter(c => costPlan(t, c) == null).length; if (blank) out.push(['tab', 'money', plural(blank, 'cost') + ' still blank']);
   return out;
 }
+// Packing on Today during the trip: while something is unpacked, and in the last two days to pack for home.
+function packCard(t, live) {
+  const l = t.parts.pack || [], ok = l.filter(x => x.ok).length, again = !t.repack && live > 0 && live >= t.days.length - 2;
+  if (t.guestOf || !l.length || (ok === l.length && !again)) return '';
+  return `<section><button class="day alt" style="padding:12px 14px;border-radius:14px" data-a="part" data-v="pack"><span class="f"><h3>${t.repack ? 'Packing for home' : 'Packing'}</h3><span class="dim">${ok} of ${l.length} packed</span></span><span class="txt">Open</span></button>${again && ok ? '<button class="alt" style="width:100%;margin-top:8px" data-a="repack">Start repacking for home</button><p class="dim" style="margin-top:6px">Clears the ticks so you can go through the list again.</p>' : ''}</section>`;
+}
 function vToday(t) {
   const live = liveDay(t), i = look != null ? Math.min(look, t.days.length - 1) : live;
   if (i < 0) {
@@ -156,6 +162,7 @@ function vToday(t) {
   ${list.length ? `<div class="bar" role="img" aria-label="${done} of ${list.length} done"><i style="width:${done / list.length * 100}%"></i></div>` : ''}</section>
   ${t.guestOf ? '' : `<section><div class="row"><h2 class="f">Log an expense</h2><b>${$c(sum(ex, e => e.amt))} today</b></div>${expenseForm(t, d)}</section>`}
   ${fish ? `<section><button class="day alt" style="padding:12px 14px;border-radius:14px" data-a="tab" data-v="fish"><span class="f"><h3>Fish Extender</h3><span class="dim">${partNote(t, 'fish')}</span></span><span class="txt">Open</span></button></section>` : ''}
+  ${i === live ? packCard(t, live) : ''}
   <section><div class="row"><h2 class="f">The day</h2><button class="txt" data-a="day" data-v="${E(d.id)}">Edit</button><button class="alt" data-a="endDay" data-v="${E(d.id)}">End day</button></div><ul>${all.map(x => itemRow(t, x)).join('') || '<li class="dim">Nothing on the list.</li>'}</ul></section>`;
 }
 function expenseForm(t, d) {

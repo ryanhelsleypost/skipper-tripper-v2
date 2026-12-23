@@ -22,6 +22,7 @@ const ACT = {
   pickTrip: b => { S.cur = b.v; $('#toast').hidden = true; fishGroup = ''; go(liveDay(trip()) >= 0 ? 'today' : 'plan'); },
   undo: () => { if (prev) { S = JSON.parse(prev); prev = null; save(); draw(); if (sheet) try { again(); } catch (e) { close_(); } } $('#toast').hidden = true; },
   update: () => location.reload(),
+  repack: () => change('Packing list cleared for the trip home', t => { t.parts.pack.forEach(x => { x.ok = false; }); t.repack = true; }),
   restoreNow: () => {
     const ts = restoring; restoring = null; if (!ts) return close_();
     ts.forEach(t => { const o = S.trips.find(x => x.id === t.id); if (o) t.guest = o.guest; });
