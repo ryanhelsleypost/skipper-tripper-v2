@@ -257,3 +257,4 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 .slim+main{padding-top:14px}
 
 .mo .cn{display:block;color:var(--dim);font-size:14px;margin-top:2px;overflow-wrap:anywhere}.k-event{--c:#7a4fd0}
+#trb{position:relative}#trb.ins::after,#trb.outs::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#4cd37b}#trb.outs::after{background:var(--gold)}

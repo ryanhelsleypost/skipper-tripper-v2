@@ -11,7 +11,7 @@ const FIELDS_OF = {
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
   L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'n'],                  // a flight, hotel, packing... line
-  C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'note', 'n'],
+  C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'n'],
   E: ['day', 'cost', 'amt', 'note', 'item', 'n'],
   G: ['name', 'who', 'n'], F: ['group', 'x', 'qty', 'done', 'n'],
   B: ['group', 'room', 'spot', 'family', 'celebrating', 'notes', 'done', 'people', 'n'],
@@ -62,7 +62,10 @@ function noteLocal() {
   const flat = flatten(S.trips), keys = keysOf(flat);
   if (!SY.code || SY.fresh) { lastKeys = keys; return; }   // just joined: wait to see what's shared before sending anything
   const set = (p, v) => { SY.shadow[p] = [v, stamp()]; SY.dirty[p] = 1; };
-  Object.entries(flat).forEach(([p, v]) => { if (!SY.shadow[p] || SY.shadow[p][0] !== v) set(p, v); });
+  // A field a newer version added is blank here only because this phone hasn't heard about it yet, not because someone
+  // cleared it. Sending that blank would wipe what another phone wrote, so it's left out until there's something in it.
+  const known = keysOf(SY.shadow), blank = v => ['null', '""', 'false', '[]', '{}'].includes(v);
+  Object.entries(flat).forEach(([p, v]) => { const s = SY.shadow[p]; if (s ? s[0] !== v : !(blank(v) && known.has(p.split('/')[0]))) set(p, v); });
   lastKeys.forEach(k => { if (!keys.has(k)) set(k + '/_gone', '1'); });
   keys.forEach(k => { const g = SY.shadow[k + '/_gone']; if (g && g[0] === '1') set(k + '/_gone', '0'); });   // brought back by Undo
   lastKeys = keys;
@@ -104,7 +107,12 @@ function gentleDraw() {
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (waitingDraw && !(document.activeElement && document.activeElement.closest('main form'))) gentleDraw(); }, 300));
 
-function setSync(s) { syncState = s; const el = $('#syncline'); if (el) el.textContent = syncText(); }
+function setSync(s) { syncState = s; showSync(); }
+// The words in Trips and in Share and sync, and the dot on the Trips button: green in sync, amber when not yet.
+function showSync() {
+  document.querySelectorAll('.syncline').forEach(el => { el.textContent = syncText(); });
+  const b = $('#trb'), on = !!SY.code; b.className = !on ? '' : syncState === 'ok' && !Object.keys(SY.dirty).length ? 'ins' : 'outs'; on ? b.setAttribute('aria-label', 'Trips. ' + syncText()) : b.removeAttribute('aria-label');
+}
 const syncText = () => ({ off: '', connecting: 'Connecting', ok: Object.keys(SY.dirty).length ? 'Sending changes' : 'In sync', offline: Object.keys(SY.dirty).length ? 'Offline. Changes are saved here and will be sent later' : 'Offline', denied: "The database turned this phone away, so nothing is syncing" })[syncState];
 
 // Opens a live connection; Firebase sends the whole thing first, then each change.
@@ -132,7 +140,7 @@ function connect() {
     if (first) { watchTicks(); soon(50); }
   }, s => { if (s !== 'ok') ready = false; setSync(s); });
 }
-function soon(ms = 700) { clearTimeout(sendTimer); sendTimer = setTimeout(send, ms); }
+function soon(ms = 700) { showSync(); clearTimeout(sendTimer); sendTimer = setTimeout(send, ms); }
 async function send() {
   const paths = Object.keys(SY.dirty).slice(0, 400);
   if (!SY.code || !ready || sending || !paths.length) return;
@@ -141,7 +149,7 @@ async function send() {
     const r = await fetch(DB + 'st2e-' + code + '/r.json?print=silent', { method: 'PATCH', body: JSON.stringify(body) });
     if (!r.ok) { setSync(r.status === 401 || r.status === 403 ? 'denied' : 'offline'); throw 0; }
     if (code === SY.code) paths.forEach(p => { if (!SY.shadow[p] || body[p] === JSON.stringify(SY.shadow[p])) delete SY.dirty[p]; });
-    store(); setSync('ok'); publishSoon(); sending = false; if (Object.keys(SY.dirty).length) soon(50); else watchTicks();
+    store(); sending = false; setSync('ok'); publishSoon(); if (Object.keys(SY.dirty).length) soon(50); else watchTicks();
   } catch (e) { sending = false; if (syncState === 'ok') setSync('offline'); soon(15000); }
 }
 
