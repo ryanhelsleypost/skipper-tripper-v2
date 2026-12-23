@@ -32,6 +32,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Costs can carry a note.** Editors only; guests never get it.
 - **A round-trip fare** goes on one flight with "Price is for the round trip" on; the flight back then doesn't count as missing a price.
 - **Plan opens with a box** of what's left to do (red X, or green tick when done; the name is the link) and where the money stands. Packing joins it two weeks out.
+- **"Add to this day"** is on every day: a park (not at sea or in port), a flight, or transportation.
 - **The calendar gives each park its own color** (`TONES`); everything about the cruise is blue and travel is red. A day with several parts, such as off the ship, a park and a flight, is cut top to bottom in the order it happens (`dayParts`).
 - **Adding travel** is Flight or Transportation. Transportation asks what you're booking, then what it's for, and fills in the form (`ride` in `js/sheets.js`).
 - **Plan lists where you're eating** each day. "Quick service" and "Starbucks" can be picked for any meal instead of a restaurant.

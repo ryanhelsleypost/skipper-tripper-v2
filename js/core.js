@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-23-2';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Layer Cake Rubber Ducky';
+const VERSION = '2026-12-23-3';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Mix and Match Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -103,8 +103,8 @@ const isAuto = d => { const tail = hopTail(d), base = tail && d.title.endsWith(t
 const onCruise = (t, d) => { const s = cruiseSpan(t), i = t.days.indexOf(d); return !!s && i >= s[0] && i <= s[1]; };
 const typeOf = (t, d) => d.type || (WATER.includes(d.park) ? 'water' : d.park ? 'park' : onCruise(t, d) ? 'cruise' : '');
 const shipDay = (t, d) => d.ship || (d.id === t.board ? 'embark' : d.id === t.leave ? 'debark' : '');
-// Days that aren't park days but can still take a park or two: travel days and either end of a cruise.
-const canAddPark = (t, d) => typeOf(t, d) === 'travel' || (typeOf(t, d) === 'cruise' && ['embark', 'debark'].includes(shipDay(t, d)));
+// Days that aren't park days but can still take a park or two: all of them, except the ones spent at sea or in port.
+const canAddPark = (t, d) => ['travel', 'off', 'misc'].includes(typeOf(t, d)) || (typeOf(t, d) === 'cruise' && ['embark', 'debark'].includes(shipDay(t, d)));
 // Meals show on every day but a cruise day; one with a park on it shows them blank, to fill in only if you want.
 const showsMeals = (t, d) => buysMeal(t, d) || parksOf(d).length > 0;
 function autoTitle(t, d) {

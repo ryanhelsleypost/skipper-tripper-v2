@@ -9,7 +9,7 @@ const twice = (b, el, warning, fn) => { const k = b.a + b.v; if (armed === k) { 
 
 // Sheets opened from a day or a list go back to it when they're done.
 let behind = null;
-const from = () => { if (sheet && sheet[0] === 'ride') return; behind = sheet && ['day', 'part'].includes(sheet[0]) ? [...sheet] : null; };
+const from = () => { if (sheet && ['ride', 'addTo'].includes(sheet[0])) return; behind = sheet && ['day', 'part'].includes(sheet[0]) ? [...sheet] : null; };
 const finish = () => { const b = behind; behind = null; if (b) open_(...b); else close_(); };
 
 const ACT = {
@@ -32,7 +32,10 @@ const ACT = {
   sample: () => { change('Sample trip added', () => { const t = sampleTrip(); S.trips.push(t); S.cur = t.id; }); go('show'); },
 
   hoursOk: b => { change('Hours marked as checked today', t => { const d = t.days.find(d => d.id === b.v); [d, ...d.hops].forEach(p => { if (p.hours) p.checked = today_(); }); }); again(); },
-  addHop: () => { const id = sheet[1]; change('', t => { const d = t.days.find(d => d.id === id), rest = parkList(t).filter(p => !parksOf(d).includes(p)); retitle(t, () => { d.hops = [...d.hops, { park: rest[0] || '', t: '14:00', hours: '', checked: '' }]; }); }); again(); },
+  addTo: b => { from(); open_('addTo', b.v); },
+  addPark: b => {
+    change('', t => { const d = t.days.find(d => d.id === b.v), rest = parkList(t).filter(p => !parksOf(d).includes(p))[0] || '';
+      retitle(t, () => { if (!d.type && !d.park && !typeOf(t, d)) { d.type = 'park'; d.park = rest; } else if (['park', 'water'].includes(typeOf(t, d)) && !d.park) d.park = typeOf(t, d) === 'park' ? rest : ''; else d.hops = [...d.hops, { park: rest, t: '14:00', hours: '', checked: '' }]; }); applyRates(t); }); finish(); },
   delHop: b => { const id = sheet[1]; change('', t => { const d = t.days.find(d => d.id === id); retitle(t, () => { d.hops = d.hops.filter((_, n) => n !== +b.v); }); if (typeOf(t, d) !== 'park' && !parksOf(d).length) { d.pass = ''; d.passEach = null; } }); again(); },
   step: (b, el) => {
     const i = document.getElementById(b.v), by = +el.dataset.by, min = +i.dataset.min, max = +i.dataset.max, was = num(i.value);
@@ -390,7 +393,7 @@ document.addEventListener('change', e => {
   }
   if (el.name === 'where' && el.value === 'dcl') { const q = el.form.elements; $('#cruisedates').hidden = !el.checked; if (el.checked && !q.board.value) { q.board.value = q.start.value; q.leave.value = q.end.value; } }
 });
-$('#d').addEventListener('close', () => { sheet = null; armed = ''; });
+$('#d').addEventListener('close', () => { if ($('#d').open) return; sheet = null; armed = ''; });   // the event can land after a new sheet has opened
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== S.tab) { S.tab = h; draw(); toToday(); } });
 addEventListener('storage', e => { if (e.key === KEY && e.newValue) {
   // Another tab saved. Take in its trips, but leave this tab on its own trip and screen with whatever is open.

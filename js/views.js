@@ -73,7 +73,8 @@ function dayParts(t, d, i) {
   const ty = typeOf(t, d), sk = ty === 'cruise' ? shipDay(t, d) : '', fl = (t.parts.flight || []).filter(x => x.day === d.id).sort(byTime), parks = [d, ...d.hops].filter(p => p.park);
   const ship = ty === 'cruise' && { tone: 'cruise', main: true, name: SHIP_DAYS[sk] || 'Cruise day', lines: [shipFacts(t, d)] };
   const go = (fl.length || ty === 'travel') && { tone: 'travel', main: ty === 'travel', name: fl.length > 1 ? 'Flights' : fl.length ? 'Flight' : 'Travel day', lines: fl.map(x => x.x + (x.t ? ', ' + clock(x.t) : '')) };
-  const out = parks.map((p, n) => ({ tone: toneOf(p.park), park: p, main: p === d && !ship && ty !== 'travel', name: p.park, lines: [n && p.t ? 'From ' + clock(p.t) : ''] }));
+  const out = parks.map((p, n) => ({ tone: toneOf(p.park), park: p, main: p === d && !ship && !['travel', 'off', 'misc'].includes(ty), name: p.park, lines: [n && p.t ? 'From ' + clock(p.t) : ''] }));
+  if ((ty === 'off' || ty === 'misc') && (out.length || go)) out.unshift({ tone: ty === 'off' ? 'off' : 'none', main: true, name: DAY_TYPES[ty], lines: [] });
   if (ship) sk === 'embark' ? out.push(ship) : out.unshift(ship);
   // Flying comes first, unless it's the afternoon, the last day or the day you leave the ship.
   if (go) (fl.length && fl[0].t ? fl[0].t >= '14:00' : i === t.days.length - 1 || sk === 'debark') ? out.push(go) : out.unshift(go);
@@ -98,7 +99,7 @@ function dayCard(t, d, i, now) {
   const rows = wide ? showRows(t, d).filter(x => x.t && x.id && x.kind !== 'park' && x.kind !== 'meal' && !flights.some(f => f.id === x.id)) : [];
   rows.slice(0, split ? 3 : 5).forEach(x => put(home, `<span class="${x.done ? 'done' : ''}">${clock(x.t)} ${E(x.x)}</span>`)); if (rows.length > (split ? 3 : 5)) put(home, line(`${rows.length - (split ? 3 : 5)} more`));
   if (!split && !extra[0].length && !food) put(home, line('Nothing planned'));
-  const label = p => p.main ? d.title : p.name, kind = p => p.main && p.tone === 'cruise' && !isAuto(d) && d.title.toLowerCase() !== p.name.toLowerCase() ? line(p.name) : '';
+  const tail = hopTail(d), own = split && tail && d.title.endsWith(tail) ? d.title.slice(0, -tail.length) : d.title, label = p => p.main ? own : p.name, kind = p => p.main && p.tone === 'cruise' && !isAuto(d) && d.title.toLowerCase() !== p.name.toLowerCase() ? line(p.name) : '';
   return `<li class="${now ? 'now' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}">${parts.map((p, k) => `<span class="cut tone-${p.tone}">${k ? '' : `<span class="top"><span class="dt">${fmt(s, { weekday: 'short' })} </span><b class="num">${toDate(s).getDate()}</b><span class="ic" aria-hidden="true">${icons}</span></span>`}<strong>${E(label(p))}</strong>${kind(p)}${extra[k].join('')}</span>`).join('')}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</button></li>`;
 }
 
