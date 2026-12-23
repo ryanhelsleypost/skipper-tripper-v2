@@ -171,6 +171,15 @@ function saveDay(o, id) {
       Object.assign(x, { x: name, t: o['x_t' + n] || '', fee });
       if (fee != null && !t.costs.some(isExc)) t.costs.push(mkCost('Excursions'));
     }
+    if ('ev_x' in o) {   // ticketed event
+      const name = o.ev_x.trim(); let x = d.items.find(x => x.id === o.ev_id);
+      if (!name) { if (x) d.items = d.items.filter(y => y !== x); }
+      else {
+        if (!x) d.items.push(x = mkItem('', name, { id: o.ev_id, kind: 'event' })); x.x = name;
+        if ('ev_t' in o) x.t = o.ev_t; if ('ev_f' in o) x.fee = num(o.ev_f);
+        if (x.fee != null && !t.costs.some(isEvent)) t.costs.push(mkCost('Event tickets'));
+      }
+    }
     if (typeOf(t, d) !== was) applyRates(t);
     if ('a_b' in o && showsMeals(t, d)) Object.entries(MEALS).forEach(([k, m]) => {
       const amt = num(o['a_' + k]), place = (o['p_' + k] || '').trim(); let x = d.items.find(x => x.meal === k);
@@ -251,7 +260,8 @@ const FORM = {
     change(msg, t => { t.exps.push({ id: newId(), day: b.v, amt, note: o.note.trim() || (o.what === 'food' ? 'Other food' : ''), ...target(t, o.what) }); if (x && x.meal !== 's') find(t, x.id).done = true; });
   },
   exp: (o, b) => { const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; } change('Expense saved', t => Object.assign(t.exps.find(e => e.id === b.v), { amt, note: o.note.trim() }, target(t, o.what))); close_(); },
-  cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); if ('plan' in o) c.plan = num(o.plan); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && costPlan(t, c) != null; }); close_(); },
+  cost: (o, b) => { change('Saved', t => { let c = t.costs.find(c => c.id === b.v); if (!c) t.costs.push(c = mkCost(o.name.trim(), { calc: '' })); if ('plan' in o) c.plan = num(o.plan); if ('note' in o) c.note = o.note.trim(); c.onTrip = !!o.onTrip; c.guess = !!o.guess; c.paid = !c.onTrip && !!o.paid && costPlan(t, c) != null; }); close_(); },
+  costNote: (o, b) => { change('Note saved', t => { t.costs.find(c => c.id === b.v).note = o.note.trim(); }); close_(); },
   meals: o => { change('Meal amounts saved', t => { t.rates = { ...Object.fromEntries(Object.keys(MEALS).map(k => [k, num(o[k]) || null])), group: true }; if (!dailyRate(t)) t.rates = null; applyRates(t, !!o.reset); if (!t.rates) t.days.forEach(d => { d.items = d.items.filter(x => !(x.auto && x.x === MEALS[x.meal][0] && !wasLogged(t, x.id))); }); }); finish(); },
   cruiseCosts: o => { const cr = cruiseDays(o, trip().start, trip().days.length); if (!cr) return; change('Cruise updated', t => { setCruise(t, ...cr); t.tip = num(o.tip) ?? t.tip; t.drink = num(o.drink) ?? t.drink; ['Crew tips', 'Drinks'].forEach(n => { if (!t.costs.some(c => c.name === n)) t.costs.push(mkCost(n)); }); }); close_(); },
   gift: (o, b) => change('Gift added', t => t.fish.groups.find(g => g.id === b.v).gifts.push({ id: newId(), x: o.x.trim(), qty: Math.max(1, parseInt(o.qty) || 1), done: false })),
@@ -315,7 +325,7 @@ document.addEventListener('input', e => { const f = e.target.form; if (f && $('#
 document.addEventListener('input', e => {
   const f = e.target.form; if (!f || asGuest()) return;
   if (f.dataset.f === 'meals') mealTotal();
-  if (f.dataset.f === 'day' && /^(a_|x_f|lane$)/.test(e.target.name)) saveDay(Object.fromEntries(new FormData(f)), f.dataset.v);
+  if (f.dataset.f === 'day' && /^(a_|x_f|ev_f|lane$)/.test(e.target.name)) saveDay(Object.fromEntries(new FormData(f)), f.dataset.v);
 });
 document.addEventListener('input', e => { if (e.target.id === 'pa_' || e.target.id === 'pk_') rowsFromCounts(); });
 document.addEventListener('change', e => {
@@ -328,7 +338,7 @@ document.addEventListener('change', e => {
   if (el.form && el.form.dataset.f === 'day' && !asGuest()) {
     if (el.name === 'ride') { const x = el.value.trim(); if (x) { change('', t => t.days.find(d => d.id === el.form.dataset.v).items.push(mkItem('', x, { kind: 'll' }))); setTimeout(again); } return; }
     saveDay(Object.fromEntries(new FormData(el.form)), el.form.dataset.v);
-    if (/^(type|ship|park|pass|[pr]_.|h_park\d)$/.test(el.name)) setTimeout(again); return;   // these change what the form shows
+    if (/^(type|ship|park|pass|[pr]_.|ev_x|h_park\d)$/.test(el.name)) setTimeout(again); return;   // these change what the form shows
   }
   if (el.name === 'style') { Object.entries(DINING[el.value][1]).forEach(([k, n]) => { $('#m' + k).value = n * people(trip()); }); mealTotal(); }
   if ($('#fw') && el.form && el.form.contains($('#fw'))) $('#fw').hidden = true;

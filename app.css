@@ -255,3 +255,5 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 .slim .row{display:contents}.slim #mark{grid-area:1/1/3/2;margin:0}.slim .row button{grid-column:3;grid-row:1/3}.slim #lay{display:none}
 .slim h1{grid-area:1/2;margin:0;font-size:19px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slim #ts{grid-area:2/2;font-size:14px;line-height:1.3}
 .slim+main{padding-top:14px}
+
+.mo .cn{display:block;color:var(--dim);font-size:14px;margin-top:2px;overflow-wrap:anywhere}.k-event{--c:#7a4fd0}

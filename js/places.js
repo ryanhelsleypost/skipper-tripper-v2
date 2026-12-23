@@ -159,6 +159,14 @@ const LANES = {
 const AIRLINES = ["Alaska Airlines", "Allegiant Air", "American Airlines", "Avelo Airlines", "Breeze Airways", "Delta Air Lines", "Frontier Airlines", "Hawaiian Airlines", "JetBlue Airways", "Southwest Airlines", "Spirit Airlines", "Sun Country Airlines", "United Airlines", "Air Canada", "British Airways", "Lufthansa", "Virgin Atlantic", "WestJet"];
 const AIRPORTS = {"LAX": "Los Angeles International", "ONT": "Ontario International (Inland Empire)", "SNA": "John Wayne / Orange County", "BUR": "Hollywood Burbank", "LGB": "Long Beach", "MCO": "Orlando International (Walt Disney World)", "HNL": "Daniel K. Inouye / Honolulu (Aulani)", "OGG": "Maui (Kahului)", "CDG": "Paris Charles de Gaulle (Disneyland Paris)", "ORY": "Paris Orly (Disneyland Paris)", "IAH": "Houston George Bush Intercontinental", "HOU": "Houston Hobby", "DFW": "Dallas/Fort Worth", "ORD": "Chicago O’Hare", "ATL": "Atlanta Hartsfield-Jackson", "JFK": "New York JFK", "MIA": "Miami International", "SEA": "Seattle-Tacoma", "SFO": "San Francisco International", "DEN": "Denver International", "PHX": "Phoenix Sky Harbor"};
 
+// Airports people fly into for each resort, offered before any flight is added.
+const NEAR = { wdw: ['MCO'], dlr: ['SNA', 'LAX', 'ONT', 'LGB'] };
+// Ticketed evenings, by resort. Names only: dates and prices change every year.
+const EVENTS = {
+  wdw: ['Disney After Hours', "Mickey's Not-So-Scary Halloween Party", "Mickey's Very Merry Christmas Party", 'Disney Jollywood Nights', 'H2O Glow After Hours'],
+  dlr: ['Disneyland After Dark', 'Oogie Boogie Bash'],
+};
+
 // Usual park hours by month (January first), from 2026: [Monday to Thursday, Friday to Sunday], or one for both.
 // Only a stand-in until real hours are entered. Nights that close early for ticketed parties are ignored.
 // Sources: eatsleepdisney.com and wdwmagic.com (Walt Disney World), mickeyalerts.com, allears.net and ourfamilytravelblog.com (Disneyland).
