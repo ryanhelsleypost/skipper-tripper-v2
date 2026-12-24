@@ -79,6 +79,8 @@ const ACT = {
   moneyBy: b => { moneyBy = b.v; draw(); }, sched: b => open_('sched', b.v),
   schedPaid: b => { const on = trip().sched.find(p => p.id === b.v).paid; change(on ? 'Not paid' : 'Marked paid', t => { t.sched.find(p => p.id === b.v).paid = !on; }); },
   schedCov: b => { const on = trip().sched.find(p => p.id === b.v).cov; change(on ? 'Not budgeted' : 'Covered in budget', t => { t.sched.find(p => p.id === b.v).cov = !on; }); },
+  skipDate: b => { const l = skipped(); $('#sskip').value = (l.includes(b.v) ? l.filter(d => d !== b.v) : [...l, b.v]).join(','); unsaved = true; splitTotal(); },
+  joinRun: b => { let n = 0; change('Joined into one run', t => { const p = t.sched.find(p => p.id === b.v), l = sameRun(t, p), set = p.set, name = runName(p); n = l.length; l.forEach((q, i) => { q.set = set; q.name = `${name} ${i + 1} of ${n}`; }); }); close_(); },
   delSched: b => { change('Payment removed', t => { t.sched = t.sched.filter(p => p.id !== b.v); }); close_(); },
   delSet: (b, el) => twice(b, el, 'Tap again to remove them all', () => { change('Payments removed', t => { const p = t.sched.find(p => p.id === b.v), l = setOf(t, p).filter(q => !q.paid); t.sched = t.sched.filter(q => !l.includes(q)); }); close_(); }),
   delPay: b => { change('Payment removed', t => { t.pays = t.pays.filter(p => p.id !== b.v); }); again(); },
