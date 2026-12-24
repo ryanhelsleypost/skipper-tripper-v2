@@ -39,11 +39,17 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Payment plan** (`js/plan.js`, `t.sched`): dated payments under Costs, each marked In budget and Paid. A timeline only: it never changes Costs totals and never connects to a budget app. Not scheduled is worked out one category at a time. A split can step over dates, and two sets with the same name and category can be joined into one numbered run. Kept out of guest views, the printout and the calendar.
 - **Memberships** (`S.my`, in `js/people.js`): Castaway Club level, DVC and home resort, set once. A new trip, or a place newly added to one, starts with them; a choice already made on a trip is never replaced. Picking a hotel sets home or any resort by its name.
 - **The checklist** keeps Checked off, Skipped and Passed apart, with the date each was marked.
-- **Food on a cruise.** Ship meals are in the fare, so a cruise-only trip has no Meals line in Money. A Disney cruise shows "Palo?" instead: a price each times how many are going. Meals in port go under Excursions. Drinks have a nightly rate for adults and another for kids.
+- **Food on a cruise.** Ship meals are in the fare, so a cruise-only trip has no Meals line in Money. A Disney cruise shows "Palo?" instead: a price each times how many are going. Food on a cruise day, such as a stop before boarding or a bite in port, can be added and counts under Meals; an excursion that includes lunch stays under Excursions. Drinks have a nightly rate for adults and another for kids.
 - **DVC is one fact.** The switch in the planning checklist and the one on a hotel are the same choice (`isDvc` and `wdwStay` in `js/core.js`): turn it on in either place and the other follows. Its check-in sets the checklist dates, booking it ticks the DVC row, and it needs no price. Home resort or any resort is the same choice in both places too.
 - **The countdown in the header** (big screens, before the trip) runs from today to the trip with the next four big dates between. Evenly spaced, not to scale. Tapping one opens it in the checklist.
 - **The checklist opens from the header** on every screen, except Today during the trip.
-- **"Add to this day"** is on every day: a park (not at sea or in port), a flight, or transportation.
+- **"Add to this day"** (`js/add.js`) is the one way to add anything to a day: a park or hotel (not at sea or in port), an excursion (cruise days), food, a flight, transportation, or something else. Mostly buttons, little text. The excursion card shows only once a day has one.
+- **The order of the day** (`dayFlow`) is a row of chips at the top of a day. Anything without a time sits where it usually falls and shows no time.
+- **Saved places for food** (`S.eats`) is a list of names, saved once and picked on any day. It syncs to editors as its own records and is in the backup file, never in `guestView`. Never put real saved places in this repo.
+- **DVC points** (`js/points.js`) are worked out night by night for Polynesian studios, from Disney's 2027 and 2028 charts (checked December 2026). The rates match, but the dates differ each year because the top season follows Easter and Thanksgiving. A year or room without a chart shows no number. When Disney puts out a new year, add its dates. `view` is its own field on the hotel line, not inside `stay`. Points and the balance (`pts` in Memberships) never reach guests, the printout or the calendar.
+- **New hotel stays** start at 3:00 PM in and 11:00 AM out.
+- **Park visits** on Plan are counted per park, hops included.
+- **The name goes home:** tapping Skipper Tripper opens Plan (Today for guests).
 - **The calendar gives each park its own color** (`TONES`); everything about the cruise is blue and travel is red. A day with several parts, such as off the ship, a park and a flight, is cut top to bottom in the order it happens (`dayParts`).
 - **Adding travel** is Flight or Transportation. Transportation asks what you're booking, then what it's for, and fills in the form (`ride` in `js/sheets.js`).
 - **Plan lists where you're eating** each day. "Quick service" and "Starbucks" can be picked for any meal instead of a restaurant.
@@ -62,7 +68,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 
 ## How it's put together
 
-Plain files, no build step. `js/core.js` has the data shape and saving, `js/views.js` the four screens, `js/fish.js` Fish Extender and the sheet reader, `js/out.js` printing, calendar and weather, `js/sheets.js` the slide-up forms, `js/ahead.js` the planning checklist, `js/actions.js` buttons, forms and start-up. Every change goes through `change()`, which saves, redraws and allows undo.
+Plain files, no build step. `js/core.js` has the data shape and saving, `js/views.js` the four screens, `js/fish.js` Fish Extender and the sheet reader, `js/out.js` printing, calendar and weather, `js/sheets.js` the slide-up forms, `js/ahead.js` the planning checklist, `js/add.js` adding to a day and saved places, `js/points.js` DVC points, `js/actions.js` buttons, forms and start-up. Every change goes through `change()`, which saves, redraws and allows undo.
 
 Data is saved in the browser under `skipper-tripper-v2`, with a backup file for moving it.
 

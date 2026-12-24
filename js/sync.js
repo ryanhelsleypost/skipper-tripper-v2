@@ -9,12 +9,13 @@ const FIELDS_OF = {
   T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'drinkKid', 'palo', 'paloN', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat', 'club', 'conc', 'dvc', 'dvcHome', 'resort', 'pkg', 'checkIn'],
   M: ['s', 'on'],
   H: ['name', 'kid', 'dob', 'pass', 'passIss', 'passExp', 'ktn', 'dl', 'ins', 'med', 'c1', 'c1p', 'c2', 'c2p', 'note'],   // one of your people, under "folk" and not a trip; never in guestView
-  U: ['club', 'dvc', 'resort'],                                                  // memberships, one record under "me"
+  U: ['club', 'dvc', 'resort', 'pts'],                                           // memberships, one record under "me"
   // M is a planning checklist row ticked or skipped
+  A: ['name'],                                                                  // a saved place for food, under "eats" and not a trip; never in guestView
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'eeh', 'eehT', 'eehE', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'n'],
-  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'stay', 'dvc', 'n'],                  // a flight, hotel, packing... line
+  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'stay', 'dvc', 'view', 'n'],          // a flight, hotel, packing... line
   C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'due', 'n'],
   Y: ['cost', 'amt', 'on', 'note', 'n'],                                          // a payment toward a cost
   S: ['name', 'amt', 'on', 'until', 'cost', 'cov', 'paid', 'note', 'set', 'n'],   // a row of the payment plan; never in guestView
@@ -107,7 +108,7 @@ function applyShared(first) {
   const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id));
   S.trips = [...shared, ...keep.filter(t => !ids.has(t.id))];
   if (!S.trips.some(t => t.id === S.cur)) S.cur = (S.trips[0] || {}).id || '';
-  S.folk = mergeFolk(); S.my = mergeMy(); settle(); lastKeys = keysOf({ ...flatten(shared), ...flatFolk(rebuildFolk(SY.shadow)) }); prev = null;   // Undo would also undo the other phone's change
+  S.folk = mergeFolk(); S.eats = mergeEats(); S.my = mergeMy(); settle(); lastKeys = keysOf({ ...flatten(shared), ...flatFolk(rebuildFolk(SY.shadow)), ...flatEats(rebuildEats(SY.shadow)) }); prev = null;   // Undo would also undo the other phone's change
   if (!$('#toast button').hidden) $('#toast').hidden = true;
   save(); gentleDraw();
 }

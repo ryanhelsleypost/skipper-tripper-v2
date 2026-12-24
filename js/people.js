@@ -10,7 +10,7 @@ const hasInfo = p => !!p && Object.keys(INFO).some(k => p[k]);
 const cleanFolk = l => (Array.isArray(l) ? l : []).filter(p => p && typeof p.name === 'string' && p.name.trim()).map(p => ({ id: folkId(p.name), name: p.name.trim(), kid: !!p.kid, ...infoOnly(p) })).filter((p, i, a) => a.findIndex(q => q.id === p.id) === i);
 
 function flatFolk(l) { const out = {}; l.forEach(p => FIELDS_OF.H.forEach(f => { out[`folk~H~${p.id}/${f}`] = JSON.stringify(p[f] ?? null); })); return out; }
-const flatAll = () => ({ ...flatten(S.trips), ...flatFolk(S.folk), ...flatMy() });
+const flatAll = () => ({ ...flatten(S.trips), ...flatFolk(S.folk), ...flatEats(S.eats), ...flatMy() });
 function rebuildFolk(shadow) {
   const rec = {}; Object.entries(shadow).forEach(([p, [v]]) => { if (!p.startsWith('folk~H~')) return; const [k, f] = p.split('/'); try { (rec[k] = rec[k] || {})[f] = JSON.parse(v); } catch (e) {} });
   return cleanFolk(Object.values(rec).filter(o => !o._gone));
@@ -60,10 +60,10 @@ SHEETS.folkOne = name => { const p = usual().find(p => nameKey(p.name) === nameK
 
 // ── Memberships: Castaway Club level and DVC, set once and used to start every new trip ──
 // S.my syncs to people who edit as one record, "me~U~me". Nothing is built in here: this repo is public.
-const MY = { club: '', dvc: false, resort: '' };
-const cleanMy = m => ({ club: ['silver', 'gold', 'plat', 'pearl'].includes((m || {}).club) ? m.club : '', dvc: !!(m || {}).dvc, resort: typeof (m || {}).resort === 'string' ? m.resort.slice(0, 60) : '' });
+const MY = { club: '', dvc: false, resort: '', pts: null };
+const cleanMy = m => ({ club: ['silver', 'gold', 'plat', 'pearl'].includes((m || {}).club) ? m.club : '', dvc: !!(m || {}).dvc, resort: typeof (m || {}).resort === 'string' ? m.resort.slice(0, 60) : '', pts: Number.isFinite((m || {}).pts) && m.pts >= 0 ? Math.round(m.pts) : null });
 // Only once something is set here or shared, so a phone that hasn't heard yet can't send out blanks.
-const flatMy = () => S.my.club || S.my.dvc || S.my.resort || keysOf(SY.shadow).has('me~U~me') ? Object.fromEntries(FIELDS_OF.U.map(f => ['me~U~me/' + f, JSON.stringify(S.my[f])])) : {};
+const flatMy = () => S.my.club || S.my.dvc || S.my.resort || S.my.pts != null || keysOf(SY.shadow).has('me~U~me') ? Object.fromEntries(FIELDS_OF.U.map(f => ['me~U~me/' + f, JSON.stringify(S.my[f])])) : {};
 const mergeMy = () => { if (!keysOf(SY.shadow).has('me~U~me')) return S.my; const o = {}; FIELDS_OF.U.forEach(f => { const v = SY.shadow['me~U~me/' + f]; try { if (v) o[f] = JSON.parse(v[0]); } catch (e) {} }); return cleanMy(o); };
 
 // DVC resorts at Walt Disney World, and the word that picks each out of a name someone typed. Checked December 2026.
@@ -87,6 +87,6 @@ const catchUp = my => S.trips.filter(t => mine(t) && endOf(t) >= today_()).map(t
 SHEETS.memberships = () => { const m = S.my, pick = (l, a) => a.map(n => `<option ${n === m.resort ? 'selected' : ''}>${E(n)}</option>`).join('');
   return head('Memberships', `<form data-f="memberships"><p class="dim">Set these once. New trips start with them, and you can still change any trip.</p>
     <b class="cap">Disney Cruise</b><div class="grp"><label>Castaway Club<select name="club">${Object.entries(CLUB).map(([k, c]) => `<option value="${k}" ${k === m.club ? 'selected' : ''}>${k ? c[0] : 'Not a member yet'}</option>`).join('')}</select></label></div>
-    <b class="cap">Disney Vacation Club</b><div class="grp"><label class="sw"><span>DVC member</span><input type="checkbox" name="dvc" id="mdvc" ${m.dvc ? 'checked' : ''}></label><label id="mres" ${m.dvc ? '' : 'hidden'}>Home resort<select name="resort"><option value="">Choose</option><optgroup label="Walt Disney World">${pick('', Object.keys(DVC_WDW))}</optgroup><optgroup label="Elsewhere">${pick('', DVC_AWAY)}</optgroup></select></label></div>
+    <b class="cap">Disney Vacation Club</b><div class="grp"><label class="sw"><span>DVC member</span><input type="checkbox" name="dvc" id="mdvc" ${m.dvc ? 'checked' : ''}></label><label id="mres" ${m.dvc ? '' : 'hidden'}>Home resort<select name="resort"><option value="">Choose</option><optgroup label="Walt Disney World">${pick('', Object.keys(DVC_WDW))}</optgroup><optgroup label="Elsewhere">${pick('', DVC_AWAY)}</optgroup></select></label><div id="mpts" ${m.dvc ? '' : 'hidden'}>${stepper('Points to plan with<small>Your total before any upcoming trip</small>', 'mp', 'pts', m.pts, { max: 9999, step: 10, typed: true, blank: true })}</div></div>${m.dvc && m.pts != null ? `<p class="dim">Upcoming trips use ${pointsAhead()}. ${pointsLeft()}. Counts Polynesian studios with a view picked, booked or not.</p>` : ''}
     <p class="dim">New Disney World trips start as a DVC stay at your home resort. Pick another hotel and the checklist switches to the 7 month date.</p>
     ${tick('catch', 'Update upcoming trips too', true)}<p class="dim">Fills in cruises with no level picked, and matches DVC hotels to the right date. Levels you already picked stay.</p><button class="go">Save</button></form>`); };

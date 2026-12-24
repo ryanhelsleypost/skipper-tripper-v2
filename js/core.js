@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-24-2';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Big Desk Rubber Ducky';
+const VERSION = '2026-12-24-3';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Points Counter Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -68,7 +68,7 @@ const QUICK = ['Quick service', 'Starbucks'];
 const mealName = x => x.meal && QUICK.includes(x.x) ? `${x.x}, ${MEALS[x.meal][0].toLowerCase()}` : x.x;
 
 const mkItem = (t, x, o = {}) => ({ id: newId(), t: t || '', x, kind: '', done: false, budget: null, meal: '', ll: '', auto: false, res: false, conf: '', fee: null, ...o });
-const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, both: false, dvc: false, stay: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
+const mkLine = (x, o = {}) => ({ id: newId(), x, ok: false, day: '', t: '', done: false, who: '', f: null, fee: null, both: false, dvc: false, view: '', stay: null, ...o });   // f holds a flight's or ride's details; fee is for everyone
 const mkDay = title => ({ id: newId(), title, type: '', park: '', hours: '', checked: '', skip: [], pass: '', passEach: null, hops: [], ship: '', port: '', ashore: '', aboard: '', tender: false, night: '', memo: '', eeh: false, eehT: '', eehE: '', items: [] });
 const mkCost = (name, o = {}) => ({ id: newId(), name, plan: null, guess: true, paid: false, calc: CALC[name] || '', memo: '', due: '', onTrip: ON_TRIP.includes(name), ...o });
 const mkTrip = o => ({ id: newId(), name: 'New trip', kind: 'other', start: today_(), adults: 2, kids: 0, nights: null, tip: 16, drink: 40, drinkKid: 0, palo: null, paloN: null, rates: null, parts: {}, days: [], costs: [mkCost('Meals and snacks'), mkCost('Souvenirs and merch')], exps: [], pays: [], sched: [], fish: { groups: [], cabins: [] }, people: [], names: [], info: [], guest: '', board: '', leave: '', repack: false, vessel: '', route: '', home: '', room: '', pat: '', club: '', conc: false, dvc: false, dvcHome: false, resort: '', pkg: false, checkIn: '', marks: [], ...o });
@@ -313,7 +313,7 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   out.days = arr(t.days).map(d => ({ ...mkDay(str(d.title)), type: DAY_TYPES[d.type] ? d.type : '', ship: SHIP_DAYS[d.ship] ? d.ship : '', port: str(d.port), ashore: time(d.ashore), aboard: time(d.aboard), tender: !!d.tender, night: str(d.night), memo: str(d.memo), eeh: !!d.eeh, eehT: time(d.eehT), eehE: time(d.eehE), skip: arr(d.skip).filter(k => MEALS[k]), pass: PASSES[d.pass] ? d.pass : '', passEach: n(d.passEach, null), hops: arr(d.hops).slice(0, 4).map(h => ({ park: str(h.park), t: time(h.t), hours: str(h.hours), checked: /^\d{4}-\d\d-\d\d$/.test(h.checked) ? h.checked : '' })), id: id_(d.id) || newId(), n: n(d.n, 0), park: str(d.park), hours: str(d.hours), checked: /^\d{4}-\d\d-\d\d$/.test(d.checked) ? d.checked : '',
     items: arr(d.items).map(x => mkItem(time(x.t), str(x.x), { n: n(x.n, 0), id: id_(x.id) || newId(), kind: str(x.kind), done: !!x.done, budget: n(x.budget, null), meal: MEALS[x.meal] ? x.meal : '', ll: str(x.ll), auto: !!x.auto, res: !!x.res, conf: str(x.conf), fee: n(x.fee, null) })) }));
   if (!out.days.length) out.days = [mkDay('Day 1')];
-  Object.keys(PARTS).forEach(k => { if (t.parts && t.parts[k]) out.parts[k] = arr(t.parts[k]).map(x => mkLine(str(x.x), { n: n(x.n, 0), fee: n(x.fee, null), both: !!x.both, dvc: k === 'hotel' && !!x.dvc, stay: k === 'hotel' && x.stay && typeof x.stay === 'object' ? { out: id_(x.stay.out), outT: time(x.stay.outT), room: str(x.stay.room), conf: str(x.stay.conf), notes: str(x.stay.notes), link: str(x.stay.link) } : null, f: x.f && (k === 'flight' || k === 'car' || k === 'ride') ? cleanDetails(k, x.f) : null, who: str(x.who), id: id_(x.id) || newId(), ok: !!x.ok, day: id_(x.day), t: time(x.t), done: !!x.done })); });
+  Object.keys(PARTS).forEach(k => { if (t.parts && t.parts[k]) out.parts[k] = arr(t.parts[k]).map(x => mkLine(str(x.x), { n: n(x.n, 0), fee: n(x.fee, null), both: !!x.both, dvc: k === 'hotel' && !!x.dvc, view: k === 'hotel' && ['r', 'p', 't'].includes(x.view) ? x.view : '', stay: k === 'hotel' && x.stay && typeof x.stay === 'object' ? { out: id_(x.stay.out), outT: time(x.stay.outT), room: str(x.stay.room), conf: str(x.stay.conf), notes: str(x.stay.notes), link: str(x.stay.link) } : null, f: x.f && (k === 'flight' || k === 'car' || k === 'ride') ? cleanDetails(k, x.f) : null, who: str(x.who), id: id_(x.id) || newId(), ok: !!x.ok, day: id_(x.day), t: time(x.t), done: !!x.done })); });
   out.costs = arr(t.costs).map(c => mkCost(c.name === 'Merch' ? 'Souvenirs and merch' : str(c.name), { n: n(c.n, 0), id: id_(c.id) || newId(), plan: n(c.plan, null), guess: !!c.guess, paid: !!c.paid, calc: str(c.calc), due: /^\d{4}-\d\d-\d\d$/.test(c.due) ? c.due : '', memo: typeof c.memo === 'string' ? c.memo : str(c.note), onTrip: !!c.onTrip }));
   out.exps = arr(t.exps).map(e => ({ n: n(e.n, 0), id: id_(e.id) || newId(), day: id_(e.day), cost: id_(e.cost), amt: n(e.amt, 0), note: str(e.note), item: id_(e.item) }));
   out.sched = cleanSched(t.sched);   // the payment plan
@@ -329,15 +329,15 @@ const mkGuest = () => ({ id: newId(), name: '', age: '', likes: '', allergy: '',
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch (e) {}
-  if (!raw) return { v: 1, cur: '', tab: 'plan', trips: [], folk: [], my: { ...MY } };
-  try { const j = JSON.parse(raw), y = j.sync || {}; SY = /^[A-Z2-9]{16}$/.test(y.code) ? { code: y.code, shadow: y.shadow || {}, dirty: y.dirty || {}, clock: y.clock || 0, fresh: !!y.fresh } : { code: '', shadow: {}, dirty: {}, clock: y.clock || 0, fresh: false }; return { v: 1, cur: String(j.cur || ''), tab: j.tab || 'plan', trips: (j.trips || []).map(cleanTrip), folk: cleanFolk(j.folk), my: cleanMy(j.my) }; }
-  catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (_) {} return { v: 1, cur: '', tab: 'plan', trips: [], folk: [], my: { ...MY } }; }
+  if (!raw) return { v: 1, cur: '', tab: 'plan', trips: [], folk: [], eats: [], my: { ...MY } };
+  try { const j = JSON.parse(raw), y = j.sync || {}; SY = /^[A-Z2-9]{16}$/.test(y.code) ? { code: y.code, shadow: y.shadow || {}, dirty: y.dirty || {}, clock: y.clock || 0, fresh: !!y.fresh } : { code: '', shadow: {}, dirty: {}, clock: y.clock || 0, fresh: false }; return { v: 1, cur: String(j.cur || ''), tab: j.tab || 'plan', trips: (j.trips || []).map(cleanTrip), folk: cleanFolk(j.folk), eats: cleanEats(j.eats), my: cleanMy(j.my) }; }
+  catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (_) {} return { v: 1, cur: '', tab: 'plan', trips: [], folk: [], eats: [], my: { ...MY } }; }
 }
 // Loads what's saved here. An older version may have received fields it couldn't show, so synced trips are read back
 // from the synced copy; otherwise those fields would look blank and be sent out as cleared.
 function start() {
   S = load(); if (!SY.code || SY.fresh) return;
-  const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id)); S.trips = [...shared, ...S.trips.filter(t => !ids.has(t.id))]; S.folk = mergeFolk(); S.my = mergeMy(); settle();
+  const shared = rebuild(SY.shadow), ids = new Set(shared.map(t => t.id)); S.trips = [...shared, ...S.trips.filter(t => !ids.has(t.id))]; S.folk = mergeFolk(); S.eats = mergeEats(); S.my = mergeMy(); settle();
 }
 function toast(msg, undo) {
   $('#toast span').textContent = msg; $('#toast button').hidden = !undo; $('#toast').hidden = false;

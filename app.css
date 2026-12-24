@@ -216,7 +216,7 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 .wide #art{left:auto;right:240px;height:84px;width:560px;opacity:.9}
 .wide:has(dialog[open]) #art{display:none}@media (max-width:1300px){.wide #art{display:none}}
 .wide nav{inset:0 auto 0 0;width:var(--side);border-top:0;border-right:1px solid var(--line);background:var(--soft);padding:20px 10px}
-.wide nav::before{content:"Skipper Tripper";display:block;font-size:18px;white-space:nowrap;font-weight:800;padding:0 12px 16px}
+#nhome{display:none}.wide #nhome{display:block;width:100%;font-size:18px;font-weight:800;margin-bottom:8px}
 .wide nav .col{display:grid;grid-auto-flow:row;gap:2px;padding:0}
 .wide nav button{text-align:left;padding:0 12px;min-height:44px;font-size:16px;border-radius:10px;color:var(--ink);font-weight:600}
 .wide nav button:hover{background:var(--line)}.wide nav button[aria-current=page]{background:var(--navy);color:#fff;box-shadow:inset 4px 0 var(--gold)}
@@ -364,3 +364,21 @@ label.wide{padding-left:16px!important}.grp>input[type=hidden]:first-child+*::be
 .dayw .wc{background:light-dark(#fff,#0f2136)}.dayw .wc .grp,.dayw .wc>label:not(.ch),.dayw .wc ul,.dayw .wc .pass{background:light-dark(#f5f7fa,#182e47)}
 .dayw .wc .sw:has(small){padding-block:7px!important}
 @container (min-width:860px){.wide .ot .counts{border-block:0;padding:0}}
+/* The name in the header goes home. */
+header .home{background:none;padding:0;display:flex;align-items:center;gap:10px;text-align:left;font-size:inherit;flex:1}.wide header .home{display:none}.slim .row .home{grid-area:1/1/3/2!important}
+/* Park visits and DVC points under the trip counts */
+.under{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:14px}.tally{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:16px}.tally li{display:flex;align-items:center;gap:6px}.tally i{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #8292a6}
+.ptl{background:var(--soft);text-align:left;padding:6px 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:16px}
+@container (min-width:860px){.wide .ot .under{grid-column:1/-1;grid-row:3;margin:10px 0 0}}
+/* The order of the day */
+.flow{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px}.flow li{position:relative;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid light-dark(#cfd8e3,#2c4663);border-left:5px solid var(--c);border-radius:10px;padding:5px 12px 5px 9px;min-height:44px;max-width:100%}.flow .tone-none,.flow .tone-off{--c:#8292a6}
+.flow li:not(:last-child)::after{content:"→";position:absolute;right:-18px;color:var(--dim);font-weight:700}.flow i{font-style:normal;font-size:19px}.flow b{display:block;font-size:15px;line-height:1.2;overflow-wrap:anywhere}.flow small{display:block;color:var(--dim);font-size:13px;line-height:1.2}
+dialog>.flow{margin:4px 0 14px}dialog>.plus{width:100%;margin-bottom:16px}.dayw.sub .tiles+.txt{display:none}.frow{display:flex;gap:18px;align-items:flex-start;margin-top:12px}.frow .plus{flex:none;white-space:nowrap}
+@media (max-height:720px){.dtop{position:static}}
+/* Add to this day */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.tiles .pickbig{flex-direction:column;justify-content:center;text-align:center;gap:6px;min-height:104px}.tiles .pickbig .f{flex:none}.tiles .chev{display:none}.tiles .pickbig i{font-size:32px;width:auto;line-height:1.1}
+/* Park hours fold up into one line, apart from when you'll get there. */
+.grp>.hrs{display:block;padding:0;background:none!important;margin:0;border-radius:0;min-height:0!important}.hrs summary{display:flex;align-items:center;gap:12px;min-height:48px;padding:3px 16px;cursor:pointer;list-style:none;color:var(--dim);font-size:16px}.hrs summary::-webkit-details-marker{display:none}.hrs summary::after{content:none!important}.hrs .f{flex:1}.hrs summary b{color:var(--ink);margin-left:10px;font-weight:600}.hrs em{font-style:normal;color:var(--link);font-weight:700}.hrs[open] em{visibility:hidden}
+.hrs>label{display:flex;align-items:center;gap:12px;min-height:46px;padding:3px 16px 3px 30px;font-size:17px}
+#hview{display:block;padding:0}#hview[hidden]{display:none}#hview label{font-weight:400;display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 16px;font-size:17px}#hpts{padding:2px 16px 12px;font-size:15px;color:var(--dim)}#hpts b{color:var(--ink);font-size:19px;margin-right:6px}
+#mpts{padding:0;display:block}#mpts[hidden]{display:none}#mpts .stp{padding:6px 16px}
