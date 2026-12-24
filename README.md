@@ -48,7 +48,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Saved places for food** (`S.eats`) is a list of names, saved once and picked on any day. It syncs to editors as its own records and is in the backup file, never in `guestView`. Never put real saved places in this repo.
 - **DVC points** (`js/points.js`) are worked out night by night for Polynesian studios, from Disney's 2027 and 2028 charts (checked December 2026). The rates match, but the dates differ each year because the top season follows Easter and Thanksgiving. A year or room without a chart shows no number. When Disney puts out a new year, add its dates. `view` is its own field on the hotel line, not inside `stay`. Points and the balance (`pts` in Memberships) never reach guests, the printout or the calendar.
 - **New hotel stays** start at 3:00 PM in and 11:00 AM out.
-- **Park visits** on Plan are counted per park, hops included.
+- **Park visits** on Plan are counted per park, hops included. Park days shows days/parks: 8 days with two parks each is 8/16. Water parks count only in the tally.
 - **The name goes home:** tapping Skipper Tripper opens Plan (Today for guests).
 - **The calendar gives each park its own color** (`TONES`); everything about the cruise is blue and travel is red. A day with several parts, such as off the ship, a park and a flight, is cut top to bottom in the order it happens (`dayParts`).
 - **Adding travel** is Flight or Transportation. Transportation asks what you're booking, then what it's for, and fills in the form (`ride` in `js/sheets.js`).
