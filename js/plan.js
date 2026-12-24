@@ -1,7 +1,6 @@
 // The payment plan: when each part of the trip gets paid, and whether it's covered in the household budget.
 // It's a timeline only. It never adds to or changes Paid, Still to pay or Set aside, and it isn't connected to any budget app.
 // Each row is t.sched, synced as its own record. Editors only: never in guestView, the printout or the calendar.
-let moneyBy = 'cat';
 const EVERY = { w1: 'Every week', w2: 'Every 2 weeks', w4: 'Every 4 weeks', m1: 'Every month' };
 const isoDay = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) ? s : '';
 // The nth date in a run. Months keep the first date's day, or use the month's last day when it's too short.
@@ -38,7 +37,7 @@ function vPlanPay(t) {
   return `<section class="plan">${s.count ? `<div class="cover ${s.coveredN === s.count ? 'all' : ''}" role="status"><b>${s.coveredN === s.count ? '✓ ' : ''}${s.coveredN} of ${plural(s.count, 'payment')} covered</b><span>${$c(s.covered)} covered in budget</span></div>
     <div class="sum">${[[s.open, 'Not covered yet'], [s.paid, 'Paid so far'], [s.gap, 'Not scheduled']].map(([n, l]) => `<div><b>${$0(n)}</b><span class="dim">${l}</span></div>`).join('')}</div>
     ${s.gaps.length ? `<p class="dim">Not scheduled: ${s.gaps.map(b => `${E(b.c.name)} ${$c(b.gap)}`).join(', ')}</p>` : ''}
-    ${s.lag.map(b => `<button class="lag" data-a="cost" data-v="${E(b.c.id)}"><span class="f">${E(b.c.name)}: ${$c(b.lag)} is paid here but not in Costs.</span><span class="txt">Open</span></button>`).join('')}` : '<p>Line up what gets paid and when, then mark each one once your budget covers it. This doesn\'t change your totals in Costs.</p>'}
+    ${s.lag.map(b => `<button class="lag" data-a="cost" data-v="${E(b.c.id)}"><span class="f">${E(b.c.name)}: ${$c(b.lag)} is paid here but not in Overview.</span><span class="txt">Open</span></button>`).join('')}` : '<p>Line up what gets paid and when, then mark each one once your budget covers it. This doesn\'t change your totals in Overview.</p>'}
     <button class="${s.count ? 'alt' : 'go'} wide1" data-a="sched" data-v="new">Add a payment</button>
     ${months.map(([k, a]) => `<div class="row mhead"><h3 class="f">${k}</h3><span class="dim">${$c(sum(a, p => p.amt))}</span></div><ul class="ahead sched">${a.map(row).join('')}</ul>`).join('')}</section>`;
 }

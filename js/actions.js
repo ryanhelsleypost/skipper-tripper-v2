@@ -81,7 +81,7 @@ const ACT = {
     if (!r) { const l = personRows().filter(r => r.dataset.kid === kid), row = personRow({ id: newId(), name: '', kid: !!kid }); if (l.length) l.at(-1).insertAdjacentHTML('afterend', row); else $('#ppl').insertAdjacentHTML('beforeend', row); r = personRows().filter(r => r.dataset.kid === kid).at(-1); }
     r.querySelector('input').value = b.v; unsaved = true; countPeople();
   },
-  moneyBy: b => { moneyBy = b.v; draw(); }, sched: b => open_('sched', b.v),
+  sched: b => open_('sched', b.v),
   schedPaid: b => { const on = trip().sched.find(p => p.id === b.v).paid; change(on ? 'Not paid' : 'Marked paid', t => { t.sched.find(p => p.id === b.v).paid = !on; }); },
   schedCov: b => { const on = trip().sched.find(p => p.id === b.v).cov; change(on ? 'Not budgeted' : 'Covered in budget', t => { t.sched.find(p => p.id === b.v).cov = !on; }); },
   skipDate: b => { const l = skipped(); $('#sskip').value = (l.includes(b.v) ? l.filter(d => d !== b.v) : [...l, b.v]).join(','); unsaved = true; splitTotal(); },
