@@ -1,5 +1,5 @@
 // What buttons (data-a) and forms (data-f) do, then start-up.
-const go = tab => { close_(); S.tab = tab; look = null; filter = ''; save(); history.replaceState(null, '', '#' + tab); draw(); scrollTo(0, 0); toToday(); };
+const go = tab => { behind = null; close_(); S.tab = tab; look = null; filter = ''; save(); history.replaceState(null, '', '#' + tab); draw(); scrollTo(0, 0); toToday(); };
 // Run of show opens at today while the trip is on.
 function toToday() { const t = trip(), i = t && S.tab === 'show' ? liveDay(t) : -1; if (i > 0) $('#day' + i).scrollIntoView({ block: isWide() ? 'nearest' : 'start' }); }
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth';
@@ -14,9 +14,9 @@ const finish = () => { const b = behind; behind = null; if (b) open_(...b); else
 
 const ACT = {
   ride: b => { from(); open_('ride', b.v); },
-  layout: () => { close_(); oneColumn = !oneColumn; try { localStorage.setItem(KEY + '-layout', oneColumn ? 'one' : ''); } catch (e) {} draw(); },
+  layout: () => { behind = null; close_(); oneColumn = !oneColumn; try { localStorage.setItem(KEY + '-layout', oneColumn ? 'one' : ''); } catch (e) {} draw(); },
   tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; from(); open_(b.v); },
-  part: b => TRAVEL.includes(b.v) ? go('travel') : open_('part', b.v), day: b => { behind = null; open_('day', b.v); }, edit: b => { from(); const t = trip(), k = TRAVEL.find(k => (t.parts[k] || []).some(x => x.id === b.v)); open_((t.parts.hotel || []).some(x => x.id === b.v) ? 'hotel' : k === 'flight' ? 'flight' : k ? 'ground' : 'edit', b.v); }, ground: b => { from(); open_('ground', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
+  part: b => TRAVEL.includes(b.v) ? go('travel') : open_('part', b.v), day: (b, el) => { const inside = el && $('#d').contains(el); behind = null; open_('day', b.v); if (inside && isWide()) $('#d .strip [aria-current]').focus({ preventScroll: true }); }, edit: b => { from(); const t = trip(), k = TRAVEL.find(k => (t.parts[k] || []).some(x => x.id === b.v)); open_((t.parts.hotel || []).some(x => x.id === b.v) ? 'hotel' : k === 'flight' ? 'flight' : k ? 'ground' : 'edit', b.v); }, ground: b => { from(); open_('ground', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
   cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && isLane(c) && laneBudget(trip()) != null ? 'lanes' : c && isExc(c) && excBudget(trip()) != null ? 'excs' : c && c.calc === 'meals' ? 'meals' : c && c.calc === 'palo' ? 'palo' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
   look: b => { look = +b.v; if (S.tab !== 'today') S.tab = 'today'; draw(); }, filter: b => { filter = b.v; draw(); }, moneyView: b => { moneyView = b.v; draw(); },
   jump: () => $('#day' + liveDay(trip())).scrollIntoView({ behavior: calm() }),
@@ -410,7 +410,7 @@ document.addEventListener('input', e => {
   if (f.dataset.f === 'meals') mealTotal();
   if (['palo', 'cruiseCosts'].includes(f.dataset.f)) rateTotal();
   if (f.dataset.f === 'sched') splitTotal();
-  if (f.dataset.f === 'day' && /^(a_|x_f|ev_f|lane$)/.test(e.target.name)) saveDay(Object.fromEntries(new FormData(f)), f.dataset.v);
+  if (f.dataset.f === 'day' && /^(a_|x_f|ev_f|lane$)/.test(e.target.name)) { saveDay(Object.fromEntries(new FormData(f)), f.dataset.v); showFood(); }
 });
 // Say so when a note hits its limit, instead of quietly dropping the rest.
 document.addEventListener('input', e => { const m = e.target.maxLength; if (m >= 40 && e.target.value.length >= m) toast(`That's the limit here, ${m} characters. Anything past it is cut off.`); });

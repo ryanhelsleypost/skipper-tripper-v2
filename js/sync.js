@@ -122,7 +122,7 @@ document.addEventListener('focusout', () => setTimeout(() => { if (waitingDraw &
 function setSync(s) { syncState = s; showSync(); }
 // The words in Trips and in Share and sync, and the dot on the Trips button: green in sync, amber when not yet.
 function showSync() {
-  document.querySelectorAll('.syncline').forEach(el => { el.textContent = syncText(); });
+  document.querySelectorAll('.syncline').forEach(el => { el.textContent = syncText(); el.dataset.s = syncState; });
   const b = $('#trb'), on = !!SY.code; b.className = !on ? '' : syncState === 'ok' && !Object.keys(SY.dirty).length ? 'ins' : 'outs'; on ? b.setAttribute('aria-label', 'Trips. ' + syncText()) : b.removeAttribute('aria-label');
 }
 const syncText = () => ({ off: '', connecting: 'Connecting', ok: Object.keys(SY.dirty).length ? 'Sending changes' : 'In sync', offline: Object.keys(SY.dirty).length ? 'Offline. Changes are saved here and will be sent later' : 'Offline', denied: "The database turned this phone away, so nothing is syncing" })[syncState];

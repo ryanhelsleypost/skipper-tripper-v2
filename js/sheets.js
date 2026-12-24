@@ -140,16 +140,23 @@ const SHEETS = {
     const every = [...parkList(t), ...(resorts(t).includes('wdw') ? WATER : [])];
     const times = (p, a, b, i1, i2) => `<label>Opens<input ${i1} type="time" name="${a}" value="${hourPair(p.hours)[0]}"></label><label>Closes<input ${i2} type="time" name="${b}" value="${hourPair(p.hours)[1]}"></label>`;
     const look = resorts(t).find(k => parksOf(d).some(p => PARKS[k].includes(p))) || (parksOf(d).some(p => WATER.includes(p)) && 'wdw'), est = [d, ...d.hops].some(p => p.park && p.hours && !p.checked), old = [d, ...d.hops].some(p => p.park && p.checked && p.checked !== today_());
+    // The pieces of a day. A phone stacks them; a big screen sorts them into cards.
+    const kindH = `<div class="grp"><label>Kind of day<select id="dk" name="type"><option value="">Choose</option>${types.map(([k, l]) => `<option value="${k}" ${k === ty ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${ty === 'cruise' ? `<label>What's happening<select id="ds" name="ship"><option value="">Choose</option>${Object.entries(SHIP_DAYS).map(([k, l]) => `<option value="${k}" ${k === sd ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${where ? `<label>Park${pick('park', 'dp', d.park, where)}</label>${d.park ? times(d, 'opens', 'closes', 'id="do"', 'id="dc"') : ''}` : ''}<label>Title<input id="dt" name="title" value="${isAuto(d) ? '' : E(d.title)}" placeholder="${ty === 'cruise' && sd === 'land' && !d.port ? 'Port day' : ty === 'cruise' && sd === 'sea' ? 'e.g. Pirate night' : E(autoTitle(t, d))}" maxlength="50"></label></div>
+      `, hoursH = `${d.hops.map((p, n) => `<div class="grp"><label>${d.park || n ? 'Then hop to' : 'Park'}${pick('h_park' + n, '', p.park, every)}</label><label>Around<input type="time" name="h_t${n}" value="${p.t}"></label>${times(p, 'h_o' + n, 'h_c' + n, '', '')}<button type="button" class="txt rowbtn" data-a="delHop" data-v="${n}">Remove this park</button></div>`).join('')}${parksOf(d).length ? `
+      <p class="dim">${est ? `Hours are what's usual for ${fmt(dateOf(t, i), { month: 'long' })}. Change them when the real ones are out. ` : ''}${look ? `<a href="${HOURS_PAGE[look]}" target="_blank" rel="noopener" style="color:var(--link)">Disney's calendar</a>` : ''}</p>${est || old ? `<button type="button" class="txt" data-a="hoursOk" data-v="${E(id)}">These hours are right</button>` : ''}` : ''}`;
+    const goH = travelPlan(t, d, travel), addH = `<button type="button" class="alt plus" data-a="addTo" data-v="${E(id)}">Add to this day</button>`, laneH = lls ? lanePlan(t, d) : '', eveH = hasEvening(t, d) ? eveningPlan(d) : '', evH = hasEvents(t, d) ? eventPlan(t, d) : '', shipH = ty === 'cruise' ? shipPlan(t, d) : '', excH = cruise ? excursions(d) : '';
+    const mealH = showsMeals(t, d) ? `<div class="row caprow"><b class="cap f">Meals for the group</b>${isWide() ? `<b id="dfood">${dayFood(d)}</b>` : ''}<button type="button" class="txt" data-a="sheet" data-v="meals">${t.rates ? 'Usual amounts' : 'Set usual amounts'}</button></div>${Object.keys(MEALS).map(k => mealCard(t, d, k)).join('')}` : '';
+    const noteH = `<label>Note<input name="d_note" value="${E(d.memo)}" placeholder="Optional" maxlength="140" autocomplete="off"></label>`, listH = others.length ? `<ul>${others.map(x => itemRow(t, x, `<button type="button" class="txt" data-a="edit" data-v="${E(x.id)}" aria-label="Edit ${E(x.x)}">Edit</button>`)).join('')}</ul>` : '';
+    const what = at => `<div class="grp"><label>What<input id="ix" name="x" ${at} placeholder="${ty === 'park' ? 'e.g. Fireworks' : 'e.g. Pool time'}" required maxlength="80"></label><label>Time<input id="it" type="time" name="t" ${at}></label></div><button class="alt" ${at}>Add</button>`;
+    if (isWide()) return dayDesk(t, d, i, { kindH, hoursH, goH, addH, laneH, eveH, evH, shipH, excH, mealH, noteH, listH, what });
     return head(fmt(dateOf(t, i), { weekday: 'long', month: 'short', day: 'numeric' }), `<form data-f="day" data-v="${E(id)}">
-      <div class="grp"><label>Kind of day<select id="dk" name="type"><option value="">Choose</option>${types.map(([k, l]) => `<option value="${k}" ${k === ty ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${ty === 'cruise' ? `<label>What's happening<select id="ds" name="ship"><option value="">Choose</option>${Object.entries(SHIP_DAYS).map(([k, l]) => `<option value="${k}" ${k === sd ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${where ? `<label>Park${pick('park', 'dp', d.park, where)}</label>${d.park ? times(d, 'opens', 'closes', 'id="do"', 'id="dc"') : ''}` : ''}<label>Title<input id="dt" name="title" value="${isAuto(d) ? '' : E(d.title)}" placeholder="${ty === 'cruise' && sd === 'land' && !d.port ? 'Port day' : ty === 'cruise' && sd === 'sea' ? 'e.g. Pirate night' : E(autoTitle(t, d))}" maxlength="50"></label></div>
-      ${d.hops.map((p, n) => `<div class="grp"><label>${d.park || n ? 'Then hop to' : 'Park'}${pick('h_park' + n, '', p.park, every)}</label><label>Around<input type="time" name="h_t${n}" value="${p.t}"></label>${times(p, 'h_o' + n, 'h_c' + n, '', '')}<button type="button" class="txt rowbtn" data-a="delHop" data-v="${n}">Remove this park</button></div>`).join('')}${parksOf(d).length ? `
-      <p class="dim">${est ? `Hours are what's usual for ${fmt(dateOf(t, i), { month: 'long' })}. Change them when the real ones are out. ` : ''}${look ? `<a href="${HOURS_PAGE[look]}" target="_blank" rel="noopener" style="color:var(--link)">Disney's calendar</a>` : ''}</p>${est || old ? `<button type="button" class="txt" data-a="hoursOk" data-v="${E(id)}">These hours are right</button>` : ''}` : ''}
-      ${travelPlan(t, d, travel)}<button type="button" class="alt plus" data-a="addTo" data-v="${E(id)}">Add to this day</button>${lls ? lanePlan(t, d) : ''}${hasEvening(t, d) ? eveningPlan(d) : ''}${hasEvents(t, d) ? eventPlan(t, d) : ''}
-      ${ty === 'cruise' ? shipPlan(t, d) : ''}${cruise ? excursions(d) : ''}${showsMeals(t, d) ? `<div class="row caprow"><b class="cap f">Meals for the group</b><button type="button" class="txt" data-a="sheet" data-v="meals">${t.rates ? 'Usual amounts' : 'Set usual amounts'}</button></div>${Object.keys(MEALS).map(k => mealCard(t, d, k)).join('')}` : ''}
-      <label>Note<input name="d_note" value="${E(d.memo)}" placeholder="Optional" maxlength="140" autocomplete="off"></label>
+      ${kindH}${hoursH}
+      ${goH}${addH}${laneH}${eveH}${evH}
+      ${shipH}${excH}${mealH}
+      ${noteH}
       <div class="${next ? 'two2' : ''}"><button class="go">Done</button>${next ? `<button type="button" class="alt" data-a="day" data-v="${E(next.id)}">Next day</button>` : ''}</div></form>
-    ${others.length ? `<b class="cap" style="display:block;margin:20px 0 8px">Also this day</b><ul>${others.map(x => itemRow(t, x, `<button class="txt" data-a="edit" data-v="${E(x.id)}" aria-label="Edit ${E(x.x)}">Edit</button>`)).join('')}</ul>` : ''}
-    <details class="more" ${ty === 'misc' ? 'open' : ''}><summary>Add something else</summary><form data-f="item" data-v="${E(id)}"><div class="grp"><label>What<input id="ix" name="x" placeholder="${ty === 'park' ? 'e.g. Fireworks' : 'e.g. Pool time'}" required maxlength="80"></label><label>Time<input id="it" type="time" name="t"></label></div><button class="alt">Add</button></form></details>`);
+    ${listH ? `<b class="cap" style="display:block;margin:20px 0 8px">Also this day</b>${listH}` : ''}
+    <details class="more" ${ty === 'misc' ? 'open' : ''}><summary>Add something else</summary><form data-f="item" data-v="${E(id)}">${what('')}</form></details>`);
   },
   flight: v => {
     const t = trip(), isNew = v.startsWith('new'), all = [...(t.parts.flight || [])].sort((a, b) => (a.n || 0) - (b.n || 0)), last = all.filter(x => x.f).at(-1), x = isNew ? null : find(t, v);
@@ -290,13 +297,15 @@ const SHEETS = {
 let unsaved = false;   // something typed in the open sheet that only Save keeps
 function open_(name, v) {
   sheet = [name, v ?? ''];
-  const d = $('#d'); d.innerHTML = SHEETS[name](v ?? '');
+  const d = $('#d'), desk = deskMode(name); d.className = desk; d.innerHTML = (desk === 'dayw sub' ? backBar() : '') + SHEETS[name](v ?? '');
   if ($('#ppl')) countPeople();
   if ($('#mtot')) mealTotal();
   if ($('#ptot') || $('#ktot')) rateTotal();
   if (!d.open) isWide() ? d.show() : d.showModal();   // a panel beside the page leaves the page usable
   unsaved = false;
   d.scrollTop = 0;   // after opening: a closed sheet can't scroll
+  if (desk === 'dayw') { lastDay = v; const on = $('#d .strip [aria-current]'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 }
-function close_() { sheet = null; unsaved = false; if ($('#d').open) $('#d').close(); }
+// Closing something opened from the big-screen planner goes back to the day it came from.
+function close_() { if (sheet && deskMode(sheet[0]) === 'dayw sub') { const b = behind; behind = null; open_(...b); return; } const was = sheet && deskMode(sheet[0]) === 'dayw'; sheet = null; unsaved = false; if ($('#d').open) $('#d').close(); if (was) backToTile(); }
 function again() { if (sheet) { const y = $('#d').scrollTop; open_(...sheet); $('#d').scrollTop = y; } }

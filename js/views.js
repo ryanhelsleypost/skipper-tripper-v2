@@ -12,7 +12,7 @@ const tabsFor = t => t.guestOf ? ['today', 'show', ...(t.parts.pack ? ['pack'] :
 const roomy = matchMedia('(min-width:1000px)');
 let oneColumn = false; try { oneColumn = localStorage.getItem(KEY + '-layout') === 'one'; } catch (e) {}
 const isWide = () => roomy.matches && !oneColumn && !!trip();
-roomy.addEventListener('change', () => { if (S) draw(); });
+roomy.addEventListener('change', () => { if (S) { draw(); if (sheet && sheet[0] === 'day') again(); } });
 
 function draw() {
   drawnOn = today_();
@@ -35,6 +35,7 @@ function draw() {
   $('#art').innerHTML = ART;
   $('#hd').className = S.tab === 'today' && !wide ? 'slim' : '';   // Today keeps the header small so logging an expense fits on one screen
   aheadButton(t);   // again, now that the screen is settled
+  $('#nsy').textContent = syncText(); $('#nsy').dataset.s = syncState;
   $('#m').dataset.tab = S.tab;
   $('#m').innerHTML = { plan: vPlan, show: vShow, today: vToday, money: wide ? t => ['costs', 'exps'].map(k => `<div>${vMoney(t, k)}</div>`).join('') : vMoney, fish: vFish, pack: vPack, travel: vTravel }[S.tab](t);
 }
@@ -63,7 +64,7 @@ function vPlan(t) {
   const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks' && !TRAVEL.includes(k));
   const months = [...new Set([t.start, endOf(t)].map(x => fmt(x, { month: 'long', year: 'numeric' })))];
   return `${board(t)}
-  <section><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>${(l => l.length ? `<div class="sum counts">${l.map(([n, x]) => `<div><b>${n}</b><span class="dim">${x}</span></div>`).join('')}</div>` : '')(tripCounts(t))}
+  <section class="ot"><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>${(l => l.length ? `<div class="sum counts">${l.map(([n, x]) => `<div><b>${n}</b><span class="dim">${x}</span></div>`).join('')}</div>` : '')(tripCounts(t))}
     <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="tab" data-v="travel">Travel <small>${(l => l.length ? l.filter(x => x.ok).length + ' of ' + l.length + ' booked' : 'add details')(TRAVEL.flatMap(k => t.parts[k] || []))}</small></button>${t.guestOf ? '' : `<button data-a="sheet" data-v="info">Personal info <small>${t.info.length ? t.info.length + ' of ' + infoPeople(t).length + ' added' : 'add details'}</small></button>`}${noMeals(t) ? '' : `<button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day' : 'set amounts'}</small></button>`}</div></section>
   <section class="cal"><div class="row"><h2 class="f">${months.join(' to ')}</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><div class="wk" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<span>${x}</span>`).join('')}</div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => dayCard(t, d, i, i === n)).join('')}</ul></section>`;
 }
@@ -102,7 +103,7 @@ function dayCard(t, d, i, now) {
   rows.slice(0, split ? 3 : 5).forEach(x => put(home, `<span class="${x.done ? 'done' : ''}">${clock(x.t)} ${E(x.x)}</span>`)); if (rows.length > (split ? 3 : 5)) put(home, line(`${rows.length - (split ? 3 : 5)} more`));
   if (!split && !extra[0].length && !food) put(home, line('Nothing planned'));
   const tail = hopTail(d), own = split && tail && d.title.endsWith(tail) ? d.title.slice(0, -tail.length) : d.title, label = p => p.main ? own : p.name, kind = p => p.main && p.tone === 'cruise' && !isAuto(d) && d.title.toLowerCase() !== p.name.toLowerCase() ? line(p.name) : '';
-  return `<li class="${now ? 'now' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}">${parts.map((p, k) => `<span class="cut tone-${p.tone}">${k ? '' : `<span class="top"><span class="dt">${fmt(s, { weekday: 'short' })} </span><b class="num">${toDate(s).getDate()}</b><span class="ic" aria-hidden="true">${icons}</span></span>`}<strong>${E(label(p))}</strong>${kind(p)}${extra[k].join('')}</span>`).join('')}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</button></li>`;
+  return `<li class="${now ? 'now' : ''} ${wide && d.id === lastDay ? 'sel' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}">${parts.map((p, k) => `<span class="cut tone-${p.tone}">${k ? '' : `<span class="top"><span class="dt">${fmt(s, { weekday: 'short' })} </span><b class="num">${toDate(s).getDate()}</b><span class="ic" aria-hidden="true">${icons}</span></span>`}<strong>${E(label(p))}</strong>${kind(p)}${extra[k].join('')}</span>`).join('')}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</button></li>`;
 }
 
 // The box at the top of Plan: what still needs doing, and where the money stands.
