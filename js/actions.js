@@ -15,7 +15,7 @@ const finish = () => { const b = behind; behind = null; if (b) open_(...b); else
 const ACT = {
   home: () => go(trip() ? tabsFor(trip())[0] : 'plan'),
   ride: b => { from(); open_('ride', b.v); },
-  more: b => { from(); open_(...b.v.split('|')); },
+  more: b => { moveAsk = null; moved = ''; from(); open_(...b.v.split('|')); },
   eats: () => { eatsBack = sheet && sheet[0] === 'food' ? [...sheet] : null; if (!eatsBack) from(); open_('eats'); }, eatsDone: () => { const b = eatsBack; eatsBack = null; b ? open_(...b) : finish(); },
   saveEat: b => { change('Place saved', () => saveEat(b.v)); again(); }, dropEat: b => { change('Place removed', () => { S.eats = S.eats.filter(p => p.id !== folkId(b.v)); }); again(); },
   layout: () => { behind = null; close_(); oneColumn = !oneColumn; try { localStorage.setItem(KEY + '-layout', oneColumn ? 'one' : ''); } catch (e) {} draw(); },
@@ -297,7 +297,7 @@ const FORM = {
     change('Flight saved', t => {
       if (!t.parts.flight) setPart(t, 'flight', true);
       let x = b.v.startsWith('new') ? null : find(t, b.v); if (!x) t.parts.flight.push(x = mkLine(''));
-      Object.assign(x, { f, x: flightTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee), both: !!o.both && num(o.fee) != null });
+      const was = t.days.find(d => d.id === x.day); Object.assign(x, { f, x: flightTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee), both: !!o.both && num(o.fee) != null }); if (was && was.id !== o.day) travelKinds(t, was, t.days.find(d => d.id === o.day), true);
     }); finish();
   },
   ground: (o, b) => {
@@ -309,14 +309,15 @@ const FORM = {
       if (lot) { t.parts.ride = t.parts.ride || []; cost('Parking'); if (!others) t.costs = t.costs.filter(c => c.name !== 'Rides' || c.plan != null || c.memo || t.exps.some(e => e.cost === c.id)); }   // parking alone needs no Rides line
       else if (!t.parts[k]) setPart(t, k, true); else if (k === 'ride' && !others) cost('Rides');
       let x = b.v === 'new' ? null : find(t, b.v); if (!x) x = mkLine(''); TRAVEL.forEach(p => { if (t.parts[p]) t.parts[p] = t.parts[p].filter(y => y !== x); }); t.parts[k].push(x);   // a change of kind can move it between lists
-      Object.assign(x, { f, x: rideTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee) });
+      const was = t.days.find(d => d.id === x.day); Object.assign(x, { f, x: rideTitle(f), day: o.day, t: o.t, ok: !!o.ok, fee: num(o.fee) }); if (was && was.id !== o.day) travelKinds(t, was, t.days.find(d => d.id === o.day), false);
     }); finish();
   },
   edit: (o, b) => {
+    const own = find(trip(), b.v), dest = own && own.meal && trip().days.find(d => d.id === o.day), clash = dest && !dest.items.includes(own) && placedMeal(dest, own.meal, own); if (clash) { toast(`${MEALS[own.meal][0]} is already ${clash.x} that day. Use Move or swap on the day to trade them.`); return; }
     change('Saved', t => {
       const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)); x.x = o.x.trim(); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll; if ('fee' in o) x.fee = num(o.fee);
       if (!from) { x.ok = !!o.ok; if ('who' in o) x.who = o.who; if ('day' in o) x.day = o.day; }
-      else if (o.day && o.day !== from.id) { from.items = from.items.filter(y => y !== x); t.days.find(d => d.id === o.day).items.push(x); t.exps.forEach(e => { if (e.item === x.id) e.day = o.day; }); }
+      else if (o.day && o.day !== from.id) { (x.meal ? carryMeal : carryItem)(t, x, from, t.days.find(d => d.id === o.day)); applyRates(t); }
     }); finish();
   },
   expense: (o, b) => {

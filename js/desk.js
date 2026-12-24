@@ -17,7 +17,7 @@ function dayDesk(t, d, i, h) {
   const right = [wcard('', h.laneH), wcard('', h.excH), wcard('', h.mealH, 'food_')].join(''), note = wcard('', h.noteH);
   const step = (x, l, c) => x ? `<button type="button" class="alt" data-a="day" data-v="${E(x.id)}">${l}</button>` : `<button type="button" class="alt" disabled>${l}</button>`;
   return `<div class="dtop tone-${tone}"><div class="drow"><button type="button" class="alt" data-a="close">Back to trip</button><h2 id="dh">${fmt(dateOf(t, i), { weekday: 'long', month: 'long', day: 'numeric' })}<small>Day ${i + 1} of ${t.days.length}${/^Day \d+$/.test(d.title) ? '' : ', ' + E(d.title)}</small></h2><span class="dstep">${step(prev, '← Prev day')}${step(next, 'Next day →')}</span></div>
-    <div class="frow">${h.addH}${flowStrip(t, d, i)}</div>
+    <div class="frow"><div class="adr">${h.addH}</div>${flowStrip(t, d, i)}</div>
     <div class="strip" role="group" aria-label="Days of the trip">${t.days.map((x, n) => `<button type="button" data-a="day" data-v="${E(x.id)}" ${x === d ? 'aria-current="date"' : ''} title="${E(x.title)}"><span>${fmt(dateOf(t, n), { weekday: 'short' })} <b>${toDate(dateOf(t, n)).getDate()}</b></span><span class="dots" aria-hidden="true">${tones(x, n).map(c => `<i class="tone-${c}"></i>`).join('')}</span></button>`).join('')}</div></div>
   <form data-f="day" data-v="${E(d.id)}" class="desk"><div class="dcol">${wcard(['park', 'water'].includes(ty) || parksOf(d).length ? 'Park and hours' : 'The day', h.kindH + h.hoursH)}${wcard('On the ship', h.shipH)}${wcard('Events and extras', h.eveH + h.evH)}${right ? plans : ''}</div>
     <div class="dcol">${right || plans}${note}</div></form>`;

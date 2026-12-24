@@ -373,7 +373,7 @@ header .home{background:none;padding:0;display:flex;align-items:center;gap:10px;
 /* The order of the day */
 .flow{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px}.flow li{position:relative;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid light-dark(#cfd8e3,#2c4663);border-left:5px solid var(--c);border-radius:10px;padding:5px 12px 5px 9px;min-height:44px;max-width:100%}.flow .tone-none,.flow .tone-off{--c:#8292a6}
 .flow li:not(:last-child)::after{content:"→";position:absolute;right:-18px;color:var(--dim);font-weight:700}.flow i{font-style:normal;font-size:19px}.flow b{display:block;font-size:15px;line-height:1.2;overflow-wrap:anywhere}.flow small{display:block;color:var(--dim);font-size:13px;line-height:1.2}
-dialog>.flow{margin:4px 0 14px}dialog>.plus{width:100%;margin-bottom:16px}.dayw.sub .tiles+.txt{display:none}.frow{display:flex;gap:18px;align-items:flex-start;margin-top:12px}.frow .plus{flex:none;white-space:nowrap}
+dialog>.flow{margin:4px 0 14px}dialog>.adr{margin-bottom:16px}.adr{display:flex;gap:10px;flex:none}.adr .mvb{white-space:nowrap}dialog>.adr .plus{flex:1}.dayw.sub .tiles+.txt{display:none}.frow{display:flex;gap:18px;align-items:flex-start;margin-top:12px}.frow .plus{flex:none;white-space:nowrap}
 @media (max-height:720px){.dtop{position:static}}
 /* Add to this day */
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.tiles .pickbig{flex-direction:column;justify-content:center;text-align:center;gap:6px;min-height:104px}.tiles .pickbig .f{flex:none}.tiles .chev{display:none}.tiles .pickbig i{font-size:32px;width:auto;line-height:1.1}
@@ -382,3 +382,6 @@ dialog>.flow{margin:4px 0 14px}dialog>.plus{width:100%;margin-bottom:16px}.dayw.
 .hrs>label{display:flex;align-items:center;gap:12px;min-height:46px;padding:3px 16px 3px 30px;font-size:17px}
 #hview{display:block;padding:0}#hview[hidden]{display:none}#hview label{font-weight:400;display:flex;align-items:center;gap:12px;min-height:50px;padding:3px 16px;font-size:17px}#hpts{padding:2px 16px 12px;font-size:15px;color:var(--dim)}#hpts b{color:var(--ink);font-size:19px;margin-right:6px}
 #mpts{padding:0;display:block}#mpts[hidden]{display:none}#mpts .stp{padding:6px 16px}
+/* Move or swap */
+.mvs label{padding-block:6px!important}.mvs i{font-style:normal;font-size:22px;flex:none;width:28px;text-align:center}.mvs small{display:block;color:var(--dim);font-size:14px}.mvs .f{overflow-wrap:anywhere}.mvs select{flex:none;width:auto!important;max-width:46%;color:var(--link)!important}.mvs .dim{flex:none}
+.mvd>div{color:var(--ink);font-weight:600}.dayw .mvd button{min-height:36px}
