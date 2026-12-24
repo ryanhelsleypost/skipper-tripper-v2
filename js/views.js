@@ -53,6 +53,11 @@ function hoursNote(p) {   // p is a day or a hop: anything with hours and checke
   const a = dayDiff(today_(), p.checked);
   return a > 14 ? `<span class="warn">${E(p.hours)}, checked ${plural(a, 'day')} ago. Check again</span>` : `<span class="dim">${E(p.hours)}, checked ${a < 1 ? 'today' : a === 1 ? 'yesterday' : a + ' days ago'}</span>`;
 }
+// Where a park's hours came from, for under them in the day. The calendar tile leaves this out.
+function hoursFrom(p) {
+  if (!p.hours) return ''; if (!p.checked) return '<small>Usually, until you change them</small>';
+  const a = dayDiff(today_(), p.checked); return a > 14 ? `<small class="warn">Checked ${plural(a, 'day')} ago. Check again</small>` : `<small>Checked ${a < 1 ? 'today' : a === 1 ? 'yesterday' : a + ' days ago'}</small>`;
+}
 // Nights away (first day to last), park days over parks visited (two parks in a day is two; water parks are in the tally only), and cruise days.
 function tripCounts(t) {
   const s = cruiseSpan(t), parkDays = t.days.filter(d => typeOf(t, d) === 'park' || parksOf(d).some(p => !WATER.includes(p))).length, visits = sum(t.days, d => parksOf(d).filter(p => !WATER.includes(p)).length);
@@ -85,7 +90,7 @@ function dayParts(t, d, i) {
   const ty = typeOf(t, d), sk = ty === 'cruise' ? shipDay(t, d) : '', fl = (t.parts.flight || []).filter(x => x.day === d.id).sort(byTime), parks = [d, ...d.hops].filter(p => p.park);
   const ship = ty === 'cruise' && { tone: 'cruise', main: true, name: SHIP_DAYS[sk] || 'Cruise day', lines: [shipFacts(t, d)] };
   const go = (fl.length || ty === 'travel') && { tone: 'travel', main: ty === 'travel', name: fl.length > 1 ? 'Flights' : fl.length ? 'Flight' : 'Travel day', lines: fl.map(x => x.x + (x.t ? ', ' + clock(x.t) : '')) };
-  const out = parks.map((p, n) => ({ tone: toneOf(p.park), park: p, main: p === d && !ship && !['travel', 'off', 'misc'].includes(ty), name: p.park, lines: [n && p.t ? 'From ' + clock(p.t) : ''] }));
+  const out = parks.map((p, n) => ({ tone: toneOf(p.park), park: p, main: p === d && !ship && !['travel', 'off', 'misc'].includes(ty), name: p.park, lines: [p !== d && p.t ? '@ ' + clock(p.t) : ''] }));
   if ((ty === 'off' || ty === 'misc') && (out.length || go)) out.unshift({ tone: ty === 'off' ? 'off' : 'none', main: true, name: DAY_TYPES[ty], lines: [] });
   if (ship) sk === 'embark' ? out.push(ship) : out.unshift(ship);
   // Flying comes first, unless it's the afternoon, the last day or the day you leave the ship.
@@ -101,7 +106,9 @@ function dayCard(t, d, i, now) {
   const icons = [flights.length && '✈️', cars && '🚗', typeOf(t, d) === 'cruise' && '🚢', ml.some(x => x.res) && '🍽️', lls.length && '⚡', all.some(x => x.kind === 'event') && '🎟️'].filter(Boolean).join('');
   // Details that aren't about one part go with the first park, or else the day's main part.
   const home = parts.find(x => x.park) || parts.find(x => x.main), extra = parts.map(() => []), put = (x, h) => extra[parts.indexOf(x)].push(h), line = x => `<span>${x}</span>`;
-  parts.forEach(x => { x.lines.filter(Boolean).forEach(l => put(x, line(E(l)))); if (x.park) put(x, hoursNote(x.park)); });
+  // Hours sit beside the park's name; where they came from is in the day itself. A day with a title of its own names the park on the next line.
+  const hrs = x => x.park && x.park.hours ? ` <span class="hr">(${E(hourShort(x.park.hours))})</span>` : '', titled = x => x.park && x.main && !isAuto(d);
+  parts.forEach(x => { if (titled(x)) put(x, line(E(x.name) + hrs(x))); x.lines.filter(Boolean).forEach(l => put(x, line(E(l)))); if (x.park && !x.park.hours) put(x, hoursNote(x.park)); });
   if (d.eeh) put(parts.find(x => x.park && PARKS.wdw.includes(x.park.park)) || home, line('Extended Evening Hours' + (d.eehT ? ', ' + clock(d.eehT) + (d.eehE ? ' to ' + clock(d.eehE) : '') : '')));
   // Where you're eating goes with its own park where that's known; a meal with no place picked isn't listed.
   ml.filter(x => x.x !== MEALS[x.meal][0]).sort((a, b) => 'blds'.indexOf(a.meal) - 'blds'.indexOf(b.meal)).forEach(x => put(parts.find(p => p.park && ((RESTAURANTS[p.park.park] || {})[x.meal] || []).includes(x.x)) || home, `<span>${MEALS[x.meal][0]}: <b>${E(x.x)}</b>${x.res ? `, ${x.t ? clock(x.t) + ', ' : ''}reserved` : ''}</span>`));
@@ -110,10 +117,10 @@ function dayCard(t, d, i, now) {
   // A big screen also lists the timed plans, leaving out meals, flights and the cruise times already shown.
   const rows = wide ? showRows(t, d).filter(x => x.t && x.id && x.kind !== 'park' && x.kind !== 'meal' && !flights.some(f => f.id === x.id)) : [];
   rows.slice(0, split ? 3 : 5).forEach(x => put(home, `<span class="${x.done ? 'done' : ''}">${clock(x.t)} ${E(x.x)}</span>`)); if (rows.length > (split ? 3 : 5)) put(home, line(`${rows.length - (split ? 3 : 5)} more`));
-  if (!split && !extra[0].length && !food) put(home, line('Nothing planned'));
+  if (!split && !home.park && !extra[0].length && !food) put(home, line('Nothing planned'));
   const tail = hopTail(d), own = split && tail && d.title.endsWith(tail) ? d.title.slice(0, -tail.length) : d.title, label = p => p.main ? own : p.name, kind = p => p.main && p.tone === 'cruise' && !isAuto(d) && d.title.toLowerCase() !== p.name.toLowerCase() ? line(p.name) : '';
   const ends = t.days.length < 2 ? '' : !i ? '<span class="end">First day</span>' : i === t.days.length - 1 ? '<span class="end">Last day</span>' : '';
-  return `<li class="${now ? 'now' : ''} ${wide && d.id === lastDay ? 'sel' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}">${parts.map((p, k) => `<span class="cut tone-${p.tone}">${k ? '' : `<span class="top"><span class="dt">${fmt(s, { weekday: 'short' })} </span>${i && !s.endsWith('-01') ? `<b class="num">${toDate(s).getDate()}</b>` : `<b class="num mth">${fmt(s, { month: 'short', day: 'numeric' })}</b>`}${ends}<span class="ic" aria-hidden="true">${icons}</span></span>`}<strong>${E(label(p))}</strong>${kind(p)}${extra[k].join('')}</span>`).join('')}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</button></li>`;
+  return `<li class="${now ? 'now' : ''} ${wide && d.id === lastDay ? 'sel' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}">${parts.map((p, k) => `<span class="cut tone-${p.tone}">${k ? '' : `<span class="top"><span class="dt">${fmt(s, { weekday: 'short' })} </span>${i && !s.endsWith('-01') ? `<b class="num">${toDate(s).getDate()}</b>` : `<b class="num mth">${fmt(s, { month: 'short', day: 'numeric' })}</b>`}${ends}<span class="ic" aria-hidden="true">${icons}</span></span>`}<strong>${E(label(p))}${titled(p) ? '' : hrs(p)}</strong>${kind(p)}${extra[k].join('')}</span>`).join('')}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</button></li>`;
 }
 
 // The box at the top of Plan: what still needs doing, and where the money stands.

@@ -454,7 +454,7 @@ document.addEventListener('change', e => {
   if (el.form && el.form.dataset.f === 'day' && !asGuest()) {
     if (el.name === 'ride') { const x = el.value.trim(); if (x) { change('', t => t.days.find(d => d.id === el.form.dataset.v).items.push(mkItem('', x, { kind: 'll' }))); setTimeout(again); } return; }
     saveDay(Object.fromEntries(new FormData(el.form)), el.form.dataset.v);
-    const hrs = el.closest('.hrs'); if (hrs) hrs.querySelector('b').textContent = hourText(...[...hrs.querySelectorAll('input')].map(x => x.value)) || 'Not set';
+    const hrs = el.closest('.hrs'); if (hrs) { const was = hrs.querySelector('b').textContent, x = hourText(...[...hrs.querySelectorAll('input')].map(x => x.value)); hrs.querySelector('b').textContent = x || 'Not set'; if (x !== was) hrs.querySelector('.hfr').innerHTML = hoursFrom({ hours: x, checked: today_() }); }
     if (/^(type|ship|park|pass|[pr]_.|ev_x|eeh|port|h_park\d)$/.test(el.name)) setTimeout(again); return;   // these change what the form shows
   }
   if (el.name === 'style') { Object.entries(DINING[el.value][1]).forEach(([k, n]) => { $('#m' + k).value = n * people(trip()); }); mealTotal(); }

@@ -22,7 +22,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Phone first, with a real desktop layout.** From 1000px wide the page gets a side menu, a calendar, several columns, and sheets as a panel beside the page. "One column" in the header turns it off on that device. Styles sit under `.wide` in `app.css`; use `isWide()` in code.
 - **Each kind of day shows only what it needs.** Travel: that day's transportation. Park: hours, Lightning Lane, meals. Water park: hours and meals. Cruise: what's happening, plus excursions, no meals.
 - **Several parks in a day** are `hops` on the day. Travel, embarkation and disembarkation days can take parks too.
-- **Park hours start as the usual ones for that month** (2026, in `js/places.js`), shown as "Usually", until someone enters or confirms real ones.
+- **Park hours start as the usual ones for that month** (2026, in `js/places.js`), shown as "Usually", until someone enters or confirms real ones. Calendar tiles show only short hours by the park's name, like EPCOT (9a–9p), and @ a hop's time; "Usually" and "Checked" are in the day and the run of show.
 - **Run of show** puts travel, park hours, rides, meals, plans and expenses on one timeline.
 
 - **Fish Extender only with a cruise.** It has two views: Deliver (one list in ship order) and Gifts (what to get ready, per group). Pasting a sheet again updates rooms instead of adding them twice.

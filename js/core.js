@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-24-9';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Orlando Rubber Ducky';
+const VERSION = '2026-12-24-10';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'At a Glance Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -22,6 +22,8 @@ const to24 = s => { const m = /^\s*(\d+)(?::(\d+))? ?([ap])/i.exec(s || ''); ret
 
 // Park hours are kept as text like "9 AM to 9:30 PM"; these turn that into two times and back.
 const hourPair = s => { const p = (s || '').split(/\s+to\s+|\s*[-–]\s*/i); return [to24(p[0]), to24(p[1])]; };
+// Park hours small enough for a calendar tile: 9a–9p, 8:30a–12a.
+const hourShort = s => { const p = hourPair(s), f = t => { const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'a' : 'p'); }; return !s ? '' : p[0] && p[1] ? `${f(p[0])}–${f(p[1])}` : s; };
 const hourText = (o, c) => o && c ? [o, c].map(t => clock(t).replace(':00', '')).join(' to ') : '';
 
 // Money. $0 shows whole dollars, $c shows cents when there are any.
