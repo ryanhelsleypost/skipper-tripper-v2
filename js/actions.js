@@ -67,7 +67,7 @@ const ACT = {
     const c = trip().costs.find(c => c.calc === 'palo'); if (c && costSpent(trip(), c)) { toast('You have Palo expenses logged. Move or remove them first.'); return; }
     change('No Palo. You can add it back in Add costs.', t => { t.costs = t.costs.filter(x => x.calc !== 'palo'); t.palo = 0; t.paloN = null; }); close_();
   },
-  delCost: b => { const t = trip(), n = t.exps.filter(e => e.cost === b.v).length; if (n) { toast(`${plural(n, 'expense')} count${n === 1 ? 's' : ''} against this. Move or remove ${n === 1 ? 'it' : 'them'} first.`); return; } change('Cost removed', t => { t.costs = t.costs.filter(c => c.id !== b.v); t.pays = t.pays.filter(p => p.cost !== b.v); }); close_(); },
+  delCost: b => { const t = trip(), n = t.exps.filter(e => e.cost === b.v).length; if (n) { toast(`${plural(n, 'expense')} count${n === 1 ? 's' : ''} against this. Move or remove ${n === 1 ? 'it' : 'them'} first.`); return; } change('Cost removed', t => { t.costs = t.costs.filter(c => c.id !== b.v); t.pays = t.pays.filter(p => p.cost !== b.v); t.sched.forEach(p => { if (p.cost === b.v) p.cost = ''; }); }); close_(); },
   person: b => open_('person', b.v),
   folkOne: b => open_('folkOne', b.v),
   forget: (b, el) => twice(b, el, 'Tap again to forget it on every trip', () => { const back = sheet[0] === 'folkOne' ? 'folk' : 'info'; change('Forgotten on every trip', t => { savePerson(b.v, false, {}); if (t && !mine(t)) t.info = t.info.filter(x => !infoPeople(t).some(p => p.id === x.id && nameKey(p.name) === nameKey(b.v))); }); open_(back); }),
@@ -76,6 +76,11 @@ const ACT = {
     if (!r) { const l = personRows().filter(r => r.dataset.kid === kid), row = personRow({ id: newId(), name: '', kid: !!kid }); if (l.length) l.at(-1).insertAdjacentHTML('afterend', row); else $('#ppl').insertAdjacentHTML('beforeend', row); r = personRows().filter(r => r.dataset.kid === kid).at(-1); }
     r.querySelector('input').value = b.v; unsaved = true; countPeople();
   },
+  moneyBy: b => { moneyBy = b.v; draw(); }, sched: b => open_('sched', b.v),
+  schedPaid: b => { const on = trip().sched.find(p => p.id === b.v).paid; change(on ? 'Not paid' : 'Marked paid', t => { t.sched.find(p => p.id === b.v).paid = !on; }); },
+  schedCov: b => { const on = trip().sched.find(p => p.id === b.v).cov; change(on ? 'Not budgeted' : 'Covered in budget', t => { t.sched.find(p => p.id === b.v).cov = !on; }); },
+  delSched: b => { change('Payment removed', t => { t.sched = t.sched.filter(p => p.id !== b.v); }); close_(); },
+  delSet: (b, el) => twice(b, el, 'Tap again to remove them all', () => { change('Payments removed', t => { const p = t.sched.find(p => p.id === b.v), l = setOf(t, p).filter(q => !q.paid); t.sched = t.sched.filter(q => !l.includes(q)); }); close_(); }),
   delPay: b => { change('Payment removed', t => { t.pays = t.pays.filter(p => p.id !== b.v); }); again(); },
   hotel: b => { from(); open_('hotel', b.v); }, outputs: () => open_('outputs'), printTrip: () => { close_(); printTrip(trip()); },
   calendar: () => saveFile(new Blob([calendarFile(trip())], { type: 'text/calendar' }), trip().name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-') + '.ics'),
@@ -304,6 +309,7 @@ const FORM = {
   },
   exp: (o, b) => { const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; } change('Expense saved', t => Object.assign(t.exps.find(e => e.id === b.v), { amt, note: o.note.trim() }, target(t, o.what))); close_(); },
   cost: (o, b) => { change('Saved', t => saveCost(t, o, b.v)); close_(); },
+  sched: saveSched,
   payment: (o, b) => {
     const amt = num(o.amt); if (!amt) { toast('Enter an amount above $0.'); return; }
     const top = $('#d form[data-f=cost]'), had = top && Object.fromEntries(new FormData(top));   // keep anything typed above
@@ -391,7 +397,7 @@ document.addEventListener('click', e => {
     if (unsaved) { toast('Save or close the open panel first.'); return; }
     sheet = null;   // so what opens next doesn't go "back" to it
   }
-  if (el) { if (asGuest() && !GUEST_OK.includes(el.dataset.a)) return; if (!/^(del(Trip|Group)|stopSync|endGuests|forget)$/.test(el.dataset.a)) armed = ''; ACT[el.dataset.a]({ a: el.dataset.a, v: el.dataset.v ?? '' }, el); }
+  if (el) { if (asGuest() && !GUEST_OK.includes(el.dataset.a)) return; if (!/^(del(Trip|Group)|stopSync|endGuests|forget|delSet)$/.test(el.dataset.a)) armed = ''; ACT[el.dataset.a]({ a: el.dataset.a, v: el.dataset.v ?? '' }, el); }
   else if (e.target === $('#d') && e.clientY < $('#d').getBoundingClientRect().top) close_();
 });
 document.addEventListener('submit', e => { e.preventDefault(); if (asGuest() && !['join', 'newTrip'].includes(e.target.dataset.f)) return; FORM[e.target.dataset.f](Object.fromEntries(new FormData(e.target)), e.target.dataset, e.target); });
@@ -401,6 +407,7 @@ document.addEventListener('input', e => {
   const f = e.target.form; if (!f || asGuest()) return;
   if (f.dataset.f === 'meals') mealTotal();
   if (['palo', 'cruiseCosts'].includes(f.dataset.f)) rateTotal();
+  if (f.dataset.f === 'sched') splitTotal();
   if (f.dataset.f === 'day' && /^(a_|x_f|ev_f|lane$)/.test(e.target.name)) saveDay(Object.fromEntries(new FormData(f)), f.dataset.v);
 });
 // Say so when a note hits its limit, instead of quietly dropping the rest.

@@ -316,3 +316,11 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 .pm .val:has(input[readonly]){width:64px;padding:0}
 .wrap button small{margin-left:6px;font-weight:500;opacity:.75}#usual{margin:0 0 4px}#usual[hidden],#usual button[hidden],.cap[hidden]{display:none}.arest summary{font-weight:700;padding:10px 0}
 .tally .dim{display:block;padding:0;margin:0}
+/* Payment plan */
+.segc.by{margin:14px 0 4px}.segc.by button{flex:1;background:none;padding:9px 4px;border-radius:7px;font-size:15px;font-weight:500;min-height:44px;color:var(--ink)}.segc.by .on{background:light-dark(#fff,#636366);font-weight:700;box-shadow:0 1px 4px #0002}
+.cover{padding:12px 14px;border-radius:14px;margin:10px 0 12px;background:light-dark(#fff3d6,#3d3115)}.cover.all{background:light-dark(#dff5e6,#123a22)}.cover b{display:block;font-size:19px;line-height:1.25}
+.wide1{width:100%;margin-top:12px}.mhead{margin-top:20px}.sched .ck{flex:none}.sched .low{align-items:center}.sched .done .nm,.sched .done .top b{opacity:.6}.sched .done .nm{text-decoration:line-through}
+.sched .when.warn{margin:0;padding:0;background:none}
+.pill{flex:none;font-size:14px;font-weight:700;padding:6px 12px;min-height:40px;border-radius:20px;background:var(--fill);color:var(--dim);white-space:nowrap}.pill.yes{background:#15803d;color:#fff}
+.lag{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font-weight:500;font-size:15px;padding:8px 14px;margin-top:8px;border-radius:12px;background:light-dark(#fff3d6,#3d3115);color:var(--ink)}
+.sched .ck i{background:none;border:2px solid var(--dim);box-sizing:border-box}.sched .ck[aria-pressed="true"] i{background:#15803d;border-color:#15803d;color:#fff}.plan .sum+.dim{margin-top:10px}
