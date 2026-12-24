@@ -60,9 +60,9 @@ function tripCounts(t) {
   return out;
 }
 // How many times you're in each park, hops included, in the order the parks are listed.
-const SHORT = { 'Magic Kingdom': 'MK', 'Hollywood Studios': 'HS', 'Animal Kingdom': 'AK', 'Disneyland Park': 'Disneyland' };
+const SHORT = { 'Magic Kingdom': 'MK', 'Hollywood Studios': 'HS', 'Animal Kingdom': 'AK', 'Disneyland Park': 'Disneyland', 'Universal Studios': 'Universal', 'Islands of Adventure': 'Islands', 'Epic Universe': 'Epic' };
 function parkTally(t) {
-  const all = t.days.flatMap(parksOf), order = [...Object.values(PARKS).flat(), ...WATER], at = p => (n => n < 0 ? 99 : n)(order.indexOf(p));
+  const all = t.days.flatMap(parksOf), order = [...Object.values(PARKS).flat(), ...WATER, ...ORLANDO], at = p => (n => n < 0 ? 99 : n)(order.indexOf(p));
   const l = [...new Set(all)].sort((a, b) => at(a) - at(b)); return l.length ? `<ul class="tally" aria-label="Park visits">${l.map(p => `<li title="${E(p)}"><i class="tone-${toneOf(p)}" aria-hidden="true"></i>${E(SHORT[p] || p)} <b>×${all.filter(x => x === p).length}</b></li>`).join('')}</ul>` : '';
 }
 // A trip's dates and length in one line, such as Jan 15 – Jan 31, 2028 · 16 nights. The year shows twice only when it changes.
@@ -78,7 +78,7 @@ function vPlan(t) {
   <section class="cal"><div class="row"><h2 class="f"><span class="spn">${tripSpan(t.start, endOf(t)).split(' · ').map((x, i) => `<span>${i ? '· ' : ''}${x}</span>`).join(' ')}</span></h2>${isWide() && toDate(t.start).getDay() + t.days.length > 21 ? '<button class="txt" data-a="lastDay">Last day ↓</button>' : ''}<button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><div class="wk" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<span>${x}</span>`).join('')}</div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => dayCard(t, d, i, i === n)).join('')}</ul></section>`;
 }
 // The calendar's colors: each park has its own, everything about the cruise is blue, and travel is red.
-const TONES = { 'Magic Kingdom': 'mk', 'EPCOT': 'ep', 'Hollywood Studios': 'hs', 'Animal Kingdom': 'ak', 'Disneyland Park': 'dl', 'California Adventure': 'ca' };
+const TONES = { 'Magic Kingdom': 'mk', 'EPCOT': 'ep', 'Hollywood Studios': 'hs', 'Animal Kingdom': 'ak', 'Disneyland Park': 'dl', 'California Adventure': 'ca', 'Universal Studios': 'us', 'Islands of Adventure': 'ia', 'Epic Universe': 'eu', 'SeaWorld': 'sw' };
 const toneOf = p => WATER.includes(p) ? 'water' : TONES[p] || 'park';
 // The parts of a day in the order they happen, such as off the ship, a park, then the flight home. Each gets its own color.
 function dayParts(t, d, i) {

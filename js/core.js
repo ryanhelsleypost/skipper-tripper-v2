@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-24-8';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Piggy Bank Rubber Ducky';
+const VERSION = '2026-12-24-9';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Orlando Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -40,11 +40,14 @@ const PARKS = { wdw: ['Magic Kingdom', 'EPCOT', 'Hollywood Studios', 'Animal Kin
 // A trip can go to more than one place. kind holds the park resorts ('wdw', 'dlr' or 'wdw+dlr'), else 'dcl' or 'other';
 // a cruise alongside parks is simply the cruise part switched on.
 const resorts = t => t.kind.split('+').filter(k => PARKS[k]);
-const parkList = t => resorts(t).flatMap(k => PARKS[k]);
+// The other big parks in Orlando, offered on any Walt Disney World trip. They're park days like the rest, but none of Disney's own rules apply:
+// no Lightning Lane, evening hours or booking windows. Hours stay blank until you set them, since they change day to day.
+const ORLANDO = ['Universal Studios', 'Islands of Adventure', 'Epic Universe', 'SeaWorld'];
+const parkList = t => resorts(t).flatMap(k => k === 'wdw' ? [...PARKS[k], ...ORLANDO] : PARKS[k]);
 const places = t => [...resorts(t), ...(t.kind === 'dcl' || (t.parts.cruise && t.kind !== 'other') ? ['dcl'] : []), ...(t.kind === 'other' ? ['other'] : [])];
 const placeNames = t => places(t).map(k => KINDS[k]).join(' and ');
 const kindFrom = ks => ks.filter(k => PARKS[k]).join('+') || (ks.includes('dcl') ? 'dcl' : 'other');
-const HOURS_PAGE = { wdw: 'https://disneyworld.disney.go.com/calendars/', dlr: 'https://disneyland.disney.go.com/calendars/' };
+const HOURS_PAGE = { wdw: 'https://disneyworld.disney.go.com/calendars/', dlr: 'https://disneyland.disney.go.com/calendars/', uni: 'https://www.universalorlando.com/web/en/us/plan-your-visit/hours-information/park-hours', sea: 'https://seaworld.com/orlando/park-info/theme-park-hours/' };
 
 // Optional parts of a trip. `costs` are the money lines a part brings with it (left blank).
 const PARTS = {
@@ -94,6 +97,8 @@ const WATER = ['Typhoon Lagoon', 'Blizzard Beach'];
 const SHIP_DAYS = { embark: 'Embarkation day', sea: 'Sea day', land: 'Port day', debark: 'Disembarkation day' };
 const AUTO_TITLE = /^(Embarkation day|Sea day|Land day|Port day|Disembarkation day|Day \d+|Board the ship|Cruise day( \d+)?|Leave the ship|Travel day|Park day|Water park day|Off day|Miscellaneous)$/;
 // Everywhere you'll be that day: the first park, then any you hop to.
+// A day spent only at parks that aren't Disney's.
+const notDisney = d => parksOf(d).length > 0 && parksOf(d).every(p => ORLANDO.includes(p));
 const parksOf = d => [d.park, ...d.hops.map(h => h.park)].filter(Boolean);
 const clearPark = d => { d.park = d.hours = d.checked = ''; d.hops = []; };
 // Fills in usual hours wherever nobody has entered real ones.

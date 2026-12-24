@@ -271,7 +271,7 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 @container (min-width:560px) and (max-width:899.9px){.wide .cal .days{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}}
 
 /* Plan: the calendar. Every part of a day fills its share of the box in its own color; --tx is the text on it. */
-.tone-mk{--c:#6d28d9}.tone-ep{--c:#c2c9d2;--tx:#10243c}.tone-hs{--c:#14275c}.tone-ak{--c:#15803d}.tone-dl{--c:#a21c6d}.tone-ca{--c:#b45309}.tone-water{--c:#b45309}.tone-park{--c:#4a5b70}
+.tone-mk{--c:#6d28d9}.tone-ep{--c:#c2c9d2;--tx:#10243c}.tone-hs{--c:#14275c}.tone-ak{--c:#15803d}.tone-dl{--c:#a21c6d}.tone-ca{--c:#b45309}.tone-water{--c:#b45309}.tone-us{--c:#3f3f46}.tone-ia{--c:#7a4a12}.tone-eu{--c:#be185d}.tone-sw{--c:#0f766e}.tone-park{--c:#4a5b70}
 .tone-cruise{--c:#1a6bbf}.tone-travel{--c:#c81e1e}.tone-off,.tone-none{--c:light-dark(#fff,#15293f);--tx:var(--ink)}
 .cal .days{display:grid;gap:10px}.cal .days li{border:2px solid light-dark(#c9d3de,#3a4f68);border-radius:14px;overflow:hidden;display:grid;background:var(--bg)}
 .cal .day{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:0;min-width:0}

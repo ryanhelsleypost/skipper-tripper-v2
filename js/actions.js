@@ -168,7 +168,7 @@ function moveTo(t, ks) {
   const cruise = ks.includes('dcl'); t.kind = kind;
   if (cruise !== was.includes('dcl')) setPart(t, 'cruise', cruise);
   if (!resorts(t).length) { if (t.parts.parks) setPart(t, 'parks', false); } else if (!was.some(k => PARKS[k])) setPart(t, 'parks', true);
-  const ok = [...parkList(t), ...(resorts(t).includes('wdw') ? WATER : [])], known = [...Object.values(PARKS).flat(), ...WATER];
+  const ok = [...parkList(t), ...(resorts(t).includes('wdw') ? WATER : [])], known = [...Object.values(PARKS).flat(), ...ORLANDO, ...WATER];
   retitle(t, () => t.days.forEach(d => { if (known.includes(d.park) && !ok.includes(d.park)) { clearPark(d); if (d.type === 'park' || d.type === 'water') d.type = ''; } d.hops = d.hops.filter(h => !known.includes(h.park) || ok.includes(h.park)); }));
   if (t.kind === 'other' && t.parts.fish) setPart(t, 'fish', false);
 }
