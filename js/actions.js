@@ -13,6 +13,7 @@ const from = () => { if (sheet && ['ride', 'addTo', 'food'].includes(sheet[0])) 
 const finish = () => { const b = behind; behind = null; if (b) open_(...b); else close_(); };
 
 const ACT = {
+  lastDay: () => { const x = $('.cal .days').lastElementChild; x.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); x.firstElementChild.focus({ preventScroll: true }); },
   home: () => go(trip() ? tabsFor(trip())[0] : 'plan'),
   ride: b => { from(); open_('ride', b.v); },
   more: b => { moveAsk = null; moved = ''; from(); open_(...b.v.split('|')); },
@@ -410,7 +411,7 @@ const CHANGE = {
 };
 
 // The only buttons that do anything while a guest's trip is open.
-const GUEST_OK = ['home', 'step', 'addPerson', 'dropPerson', 'setAge', 'tab', 'close', 'trips', 'sheet', 'pickTrip', 'look', 'filter', 'jump', 'undo', 'update', 'sample', 'lineOk', 'cabinDone', 'fishGroup', 'printFish', 'outputs', 'printTrip', 'calendar', 'layout', 'whoAmI', 'iAm', 'startSync', 'stopSync', 'sendCode', 'export', 'leave'];
+const GUEST_OK = ['home', 'lastDay', 'step', 'addPerson', 'dropPerson', 'setAge', 'tab', 'close', 'trips', 'sheet', 'pickTrip', 'look', 'filter', 'jump', 'undo', 'update', 'sample', 'lineOk', 'cabinDone', 'fishGroup', 'printFish', 'outputs', 'printTrip', 'calendar', 'layout', 'whoAmI', 'iAm', 'startSync', 'stopSync', 'sendCode', 'export', 'leave'];
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
   if (el && sheet && !$('#d').matches(':modal') && !$('#d').contains(el) && !['undo', 'update'].includes(el.dataset.a)) {   // the page is live beside an open panel
@@ -432,6 +433,11 @@ document.addEventListener('input', e => {
 });
 // Say so when a note hits its limit, instead of quietly dropping the rest.
 document.addEventListener('input', e => { const m = e.target.maxLength; if (m >= 40 && e.target.value.length >= m) toast(`That's the limit here, ${m} characters. Anything past it is cut off.`); });
+// Under the trip dates: both ends with weekdays, and how long that makes it.
+document.addEventListener('input', e => {
+  const f = e.target.form, out = $('#spanl'); if (!f || !out || !['start', 'end'].includes(e.target.name) || !f.contains(out)) return; const a = f.elements.start.value, b = f.elements.end.value;
+  out.textContent = !a || !b ? '' : b < a ? 'The last day is before the first day.' : tripSpan(a, b, true); out.classList.toggle('bad', !!a && !!b && b < a);
+});
 document.addEventListener('input', e => { if (e.target.id === 'pa_' || e.target.id === 'pk_') rowsFromCounts(); });
 document.addEventListener('change', e => {
   const el = e.target; if (el.dataset.c) return CHANGE[el.dataset.c](el);

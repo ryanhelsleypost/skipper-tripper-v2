@@ -269,7 +269,7 @@ nav button{font-size:clamp(13px,3.7vw,15px)}.zone+.tcard{margin-top:10px}
 .adds .fly{background:var(--navy);border-color:var(--navy);color:#fff}
 .pickbig{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border-radius:14px;padding:12px 16px;min-height:64px;font-weight:400;color:var(--ink)}.pickbig i{font-size:28px;font-style:normal;width:34px;text-align:center}.pickbig b{display:block;font-size:18px}.pickbig small{display:block;color:var(--dim);font-size:15px}.pickbig em{font-style:normal;font-weight:700;font-size:14px;color:light-dark(#15803d,#7ddf9d)}.pickbig .f{flex:1;min-width:0}.chev{color:var(--dim);font-size:24px;line-height:1}
 @container (min-width:900px){.wide .cal .days{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.wide .cal li:first-child{grid-column-start:var(--lead)}.wide .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:6px;font-size:14px;font-weight:700;color:var(--dim);text-align:center}
-.wide .cal .dt{display:none}.wide .cal .day{min-height:178px}.wide .cal .cut{padding:7px 10px 8px;font-size:14px}.wide .cal strong{font-size:16px}.wide .food{font-size:14px;padding:5px 10px 6px}}
+.wide .cal .dt{display:none}.wide .cal .day{min-height:112px}.wide .cal .cut{padding:7px 10px 8px;font-size:14px}.wide .cal strong{font-size:16px}.wide .food{font-size:14px;padding:5px 10px 6px}}
 @container (min-width:560px) and (max-width:899.9px){.wide .cal .days{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}}
 
 /* Plan: the calendar. Every part of a day fills its share of the box in its own color; --tx is the text on it. */
@@ -385,3 +385,7 @@ dialog>.flow{margin:4px 0 14px}dialog>.adr{margin-bottom:16px}.adr{display:flex;
 /* Move or swap */
 .mvs label{padding-block:6px!important}.mvs i{font-style:normal;font-size:22px;flex:none;width:28px;text-align:center}.mvs small{display:block;color:var(--dim);font-size:14px}.mvs .f{overflow-wrap:anywhere}.mvs select{flex:none;width:auto!important;max-width:46%;color:var(--link)!important}.mvs .dim{flex:none}
 .mvd>div{color:var(--ink);font-weight:600}.dayw .mvd button{min-height:36px}
+/* The whole trip at a glance: dates and length over the calendar, a month on the first of each, and both ends marked */
+.spn span{white-space:nowrap}.mth{background:var(--card);color:var(--ink);border-radius:7px;padding:1px 8px;margin-left:-3px;white-space:nowrap;box-shadow:0 0 0 1px light-dark(#c9d3de,#3a4f68)}.end{font-size:13px;font-weight:700;white-space:nowrap}.top{flex-wrap:wrap}
+.spanl{font-weight:700;font-size:17px;margin:0;text-align:center}.spanl:empty{display:none}.spanl.bad{color:light-dark(#a61b1b,#ff9d9d)}
+@container (min-width:900px) and (max-width:1080px){.wide .cal strong{font-size:13.5px}}.mth{margin-inline:1px 3px}

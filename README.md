@@ -51,6 +51,7 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **New hotel stays** start at 3:00 PM in and 11:00 AM out.
 - **Park visits** on Plan are counted per park, hops included. Park days shows days/parks: 8 days with two parks each is 8/16. Water parks count only in the tally.
 - **The name goes home:** tapping Skipper Tripper opens Plan (Today for guests).
+- **The calendar is the whole trip in one run**, never split by month. The heading gives both dates and the nights, the first of a month carries its name, and the first and last days are marked. Edit trip and New trip show the same line live under the date pickers (`tripSpan`).
 - **The calendar gives each park its own color** (`TONES`); everything about the cruise is blue and travel is red. A day with several parts, such as off the ship, a park and a flight, is cut top to bottom in the order it happens (`dayParts`).
 - **Adding travel** is Flight or Transportation. Transportation asks what you're booking, then what it's for, and fills in the form (`ride` in `js/sheets.js`).
 - **Plan lists where you're eating** each day. "Quick service" and "Starbucks" can be picked for any meal instead of a restaurant.

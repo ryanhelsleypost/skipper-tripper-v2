@@ -65,13 +65,17 @@ function parkTally(t) {
   const all = t.days.flatMap(parksOf), order = [...Object.values(PARKS).flat(), ...WATER], at = p => (n => n < 0 ? 99 : n)(order.indexOf(p));
   const l = [...new Set(all)].sort((a, b) => at(a) - at(b)); return l.length ? `<ul class="tally" aria-label="Park visits">${l.map(p => `<li title="${E(p)}"><i class="tone-${toneOf(p)}" aria-hidden="true"></i>${E(SHORT[p] || p)} <b>×${all.filter(x => x === p).length}</b></li>`).join('')}</ul>` : '';
 }
+// A trip's dates and length in one line, such as Jan 15 – Jan 31, 2028 · 16 nights. The year shows twice only when it changes.
+function tripSpan(a, b, week) {
+  const o = { ...(week ? { weekday: 'short' } : {}), month: 'short', day: 'numeric' }, y = { ...o, year: 'numeric' }, n = dayDiff(b, a);
+  return n ? `${fmt(a, a.slice(0, 4) === b.slice(0, 4) ? o : y)} ${week ? '→' : '–'} ${fmt(b, y)} · ${plural(n, 'night')}` : `${fmt(a, y)} · 1 day`;
+}
 function vPlan(t) {
   const n = liveDay(t), ks = Object.keys(PARTS).filter(k => t.parts[k] && k !== 'parks' && !TRAVEL.includes(k));
-  const months = [...new Set([t.start, endOf(t)].map(x => fmt(x, { month: 'long', year: 'numeric' })))];
   return `${board(t)}
   <section class="ot"><div class="row"><h2 class="f">On this trip</h2><button class="txt" data-a="sheet" data-v="parts">Add or remove</button></div>${(l => l.length ? `<div class="sum counts">${l.map(([n, x]) => `<div><b>${n}</b><span class="dim">${x}</span></div>`).join('')}</div>` : '')(tripCounts(t))}${(x => x ? `<div class="under">${x}</div>` : '')(parkTally(t) + pointsLine(t))}
     <div class="wrap pcs">${ks.map(k => `<button data-a="${k === 'fish' ? 'tab' : 'part'}" data-v="${k}">${PARTS[k].name} <small>${partNote(t, k)}</small></button>`).join('') }<button data-a="tab" data-v="travel">Travel <small>${(l => l.length ? l.filter(x => x.ok).length + ' of ' + l.length + ' booked' : 'add details')(TRAVEL.flatMap(k => t.parts[k] || []))}</small></button>${t.guestOf ? '' : `<button data-a="sheet" data-v="info">Personal info <small>${t.info.length ? t.info.length + ' of ' + infoPeople(t).length + ' added' : 'add details'}</small></button>`}${noMeals(t) ? '' : `<button data-a="sheet" data-v="meals">Meals <small>${t.rates ? $c(dailyRate(t)) + ' a day' : 'set amounts'}</small></button>`}</div></section>
-  <section class="cal"><div class="row"><h2 class="f">${months.join(' to ')}</h2><button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><div class="wk" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<span>${x}</span>`).join('')}</div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => dayCard(t, d, i, i === n)).join('')}</ul></section>`;
+  <section class="cal"><div class="row"><h2 class="f"><span class="spn">${tripSpan(t.start, endOf(t)).split(' · ').map((x, i) => `<span>${i ? '· ' : ''}${x}</span>`).join(' ')}</span></h2>${isWide() && toDate(t.start).getDay() + t.days.length > 21 ? '<button class="txt" data-a="lastDay">Last day ↓</button>' : ''}<button class="txt" data-a="sheet" data-v="editTrip">Edit trip</button></div><div class="wk" aria-hidden="true">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<span>${x}</span>`).join('')}</div><ul class="days" style="--lead:${toDate(t.start).getDay() + 1}">${t.days.map((d, i) => dayCard(t, d, i, i === n)).join('')}</ul></section>`;
 }
 // The calendar's colors: each park has its own, everything about the cruise is blue, and travel is red.
 const TONES = { 'Magic Kingdom': 'mk', 'EPCOT': 'ep', 'Hollywood Studios': 'hs', 'Animal Kingdom': 'ak', 'Disneyland Park': 'dl', 'California Adventure': 'ca' };
@@ -108,7 +112,8 @@ function dayCard(t, d, i, now) {
   rows.slice(0, split ? 3 : 5).forEach(x => put(home, `<span class="${x.done ? 'done' : ''}">${clock(x.t)} ${E(x.x)}</span>`)); if (rows.length > (split ? 3 : 5)) put(home, line(`${rows.length - (split ? 3 : 5)} more`));
   if (!split && !extra[0].length && !food) put(home, line('Nothing planned'));
   const tail = hopTail(d), own = split && tail && d.title.endsWith(tail) ? d.title.slice(0, -tail.length) : d.title, label = p => p.main ? own : p.name, kind = p => p.main && p.tone === 'cruise' && !isAuto(d) && d.title.toLowerCase() !== p.name.toLowerCase() ? line(p.name) : '';
-  return `<li class="${now ? 'now' : ''} ${wide && d.id === lastDay ? 'sel' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}">${parts.map((p, k) => `<span class="cut tone-${p.tone}">${k ? '' : `<span class="top"><span class="dt">${fmt(s, { weekday: 'short' })} </span><b class="num">${toDate(s).getDate()}</b><span class="ic" aria-hidden="true">${icons}</span></span>`}<strong>${E(label(p))}</strong>${kind(p)}${extra[k].join('')}</span>`).join('')}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</button></li>`;
+  const ends = t.days.length < 2 ? '' : !i ? '<span class="end">First day</span>' : i === t.days.length - 1 ? '<span class="end">Last day</span>' : '';
+  return `<li class="${now ? 'now' : ''} ${wide && d.id === lastDay ? 'sel' : ''}"><button class="day" data-a="day" data-v="${E(d.id)}">${parts.map((p, k) => `<span class="cut tone-${p.tone}">${k ? '' : `<span class="top"><span class="dt">${fmt(s, { weekday: 'short' })} </span>${i && !s.endsWith('-01') ? `<b class="num">${toDate(s).getDate()}</b>` : `<b class="num mth">${fmt(s, { month: 'short', day: 'numeric' })}</b>`}${ends}<span class="ic" aria-hidden="true">${icons}</span></span>`}<strong>${E(label(p))}</strong>${kind(p)}${extra[k].join('')}</span>`).join('')}${food ? `<span class="food"><span>Food</span><b>${$c(food)}</b></span>` : ''}</button></li>`;
 }
 
 // The box at the top of Plan: what still needs doing, and where the money stands.
