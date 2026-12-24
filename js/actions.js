@@ -445,7 +445,7 @@ document.addEventListener('change', e => {
   if (el.id === 'mdvc') $('#mres').hidden = $('#mpts').hidden = !el.checked;
   if (el.name === 'x' && el.form && el.form.dataset.f === 'hotel' && homeAtWdw() && dvcName(el.value)) { const r = el.form.querySelector(`[name=dvcHome][value="${isHomeResort(el.value) ? 1 : ''}"]`); if (r) r.checked = true; }   // the hotel says which window it books in
   if (el.id === 'hdvc') $('#hhome').hidden = !el.checked;
-  if (el.form && el.form.dataset.f === 'hotel') setTimeout(hotelPoints);
+  if (el.form && el.form.dataset.f === 'hotel') { stayDefaults(el); setTimeout(hotelPoints); }
   if (el.form && el.form.dataset.f === 'food') { if (el.name === 'fav') el.form.elements.x.value = ''; if (el.name === 'x' && el.value) el.form.querySelectorAll('[name=fav]').forEach(r => { r.checked = false; }); }
   if (el.id === 'bg') $('#bnl').hidden = el.value !== '+';
   if (el.value === '+' && el.tagName === 'SELECT') {   // "Type it": swap the menu for a text box

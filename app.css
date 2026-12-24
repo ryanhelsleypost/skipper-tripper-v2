@@ -389,3 +389,7 @@ dialog>.flow{margin:4px 0 14px}dialog>.adr{margin-bottom:16px}.adr{display:flex;
 .spn span{white-space:nowrap}.mth{background:var(--card);color:var(--ink);border-radius:7px;padding:1px 8px;margin-left:-3px;white-space:nowrap;box-shadow:0 0 0 1px light-dark(#c9d3de,#3a4f68)}.end{font-size:13px;font-weight:700;white-space:nowrap}.top{flex-wrap:wrap}
 .spanl{font-weight:700;font-size:17px;margin:0;text-align:center}.spanl:empty{display:none}.spanl.bad{color:light-dark(#a61b1b,#ff9d9d)}
 @container (min-width:900px) and (max-width:1080px){.wide .cal strong{font-size:13.5px}}.mth{margin-inline:1px 3px}
+/* Before, during and after a cruise */
+.leg{font-size:19px;margin:18px 0 2px;display:flex;align-items:baseline;gap:10px}.leg small{font-size:14px;font-weight:400;color:var(--dim)}dialog .leg{margin:8px 4px -4px}
+.lgs{display:flex;flex-wrap:wrap;gap:4px 10px;width:100%;font-size:16px}.lgs li:not(:last-child)::after{content:"·";margin-left:10px;color:var(--dim)}.ptl{align-content:center}
+#hhint{padding:2px 16px 12px;font-size:15px;color:var(--dim)}#hhint[hidden],#hwhy:empty{display:none}

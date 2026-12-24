@@ -41,7 +41,11 @@ function pointsLine(t) {
 // Keeps the hotel form's view menu and total in step with what's picked.
 function hotelPoints() {
   const f = $('#d form[data-f=hotel]'), box = $('#hview'); if (!f || !box) return;
-  const v = n => (f.elements[n] || {}).value || '', on = !!(f.elements.dvc || {}).checked && isPolyStudio(v('x'), v('room')); box.hidden = !on; if (!on) return;
+  const v = n => (f.elements[n] || {}).value || '', on = !!(f.elements.dvc || {}).checked && isPolyStudio(v('x'), v('room')), hint = $('#hhint'); box.hidden = !on;
+  // Says what's missing while there's nothing to add up yet.
+  const poly = dvcName(v('x')) === 'Polynesian Villas'; hint.hidden = on || !(f.elements.dvc || {}).checked;
+  hint.textContent = !v('x') ? 'Pick your DVC resort. Polynesian studios add up their points here.' : !poly ? 'Points add up here for Polynesian studios only so far.' : v('room') ? 'Points add up here for studios only so far.' : `Pick Studio${v('out') ? '' : ' and a check-out day'} to add up your DVC points.`;
+  if (!on) return;
   const [a, b] = stayDates(trip(), v('day'), v('out')), at = k => rangePoints(a, b, k);
   [...f.elements.view.options].forEach(o => { if (o.value) { const p = at(o.value); o.textContent = POLY_VIEWS[o.value] + (p ? `, ${p.n}` : ''); } });
   const p = at(v('view')), all = Object.keys(POLY_VIEWS).map(at);
