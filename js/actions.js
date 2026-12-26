@@ -96,14 +96,13 @@ const ACT = {
   moveLeft: b => { change('Moved to tomorrow', t => { const i = t.days.findIndex(d => d.id === b.v), d = t.days[i], l = d.items.filter(x => !x.done && !x.kind); d.items = d.items.filter(x => !l.includes(x)); t.days[i + 1].items.push(...l); }); close_(); },
   lastMeals: () => { const l = lastMeals(trip()); Object.entries(l.amounts).forEach(([k, v]) => { $('#m' + k).value = v; }); mealTotal(); },
 
-  fishView: b => { fishView = b.v; draw(); }, fishGroup: b => { fishGroup = b.v; draw(); }, printFish: () => printFish(trip()),
+  fishView: b => { fishView = b.v; draw(); }, fishGroup: b => { fishGroup = b.v; draw(); },
   cabinDone: b => asGuest() ? guestTick(b.v, !trip().fish.cabins.find(c => c.id === b.v).done) : change('', t => { const c = t.fish.cabins.find(c => c.id === b.v); c.done = !c.done; }),
   giftDone: b => change('', t => { const x = t.fish.groups.flatMap(g => g.gifts).find(x => x.id === b.v); x.done = !x.done; }),
   giftDel: b => change('Gift removed', t => t.fish.groups.forEach(g => { g.gifts = g.gifts.filter(x => x.id !== b.v); })),
   addGuest: () => { $('#guests').insertAdjacentHTML('beforeend', guestFields(mkGuest(), $('#guests').children.length)); $('#guests').lastElementChild.querySelector('[name=pname]').focus(); },
   delCabin: b => { change('Cabin removed', t => { t.fish.cabins = t.fish.cabins.filter(c => c.id !== b.v); }); close_(); },
   delGroup: (b, el) => twice(b, el, 'Tap again to remove the group and everything in it', () => { change('Group removed', t => { t.fish.groups = t.fish.groups.filter(g => g.id !== b.v); t.fish.cabins = t.fish.cabins.filter(c => c.group !== b.v); }); close_(); }),
-  readSheet: () => { const raw = $('#pst').value; pasted = { raw, result: raw.trim() ? readSheet(raw) : null }; again(); },
   addSheet: () => { let r; const rows = pasted.result.rows; change('', t => { r = addSheet(t, rows); }); toast([r.added && plural(r.added, 'cabin') + ' added', r.updated && r.updated + ' updated'].filter(Boolean).join(', '), true); pasted = null; close_(); },
 
   export: async () => {
@@ -375,7 +374,7 @@ const FORM = {
       let c = t.fish.cabins.find(c => c.id === b.v); if (!c) t.fish.cabins.push(c = mkCabin(''));
       let g = t.fish.groups.find(g => g.id === o.group); if (!g) t.fish.groups.push(g = { id: newId(), name: (o.newGroup || '').trim() || 'My group', gifts: [] });
       Object.assign(c, { group: g.id, room: o.room.trim(), family: o.family.trim(), celebrating: o.celebrating.trim(), notes: o.notes.trim(), spot: o.spot });
-      c.people = all('pid').map((id, i) => ({ id, name: all('pname')[i].trim(), age: all('page')[i].trim(), likes: all('plikes')[i].trim(), allergy: all('pallergy')[i].trim(), gift: all('pgift')[i].trim() })).filter(p => p.name);
+      c.people = all('pid').map((id, i) => cleanGuest({ ...mkGuest(), id, name: all('pname')[i].trim(), age: all('page')[i].trim(), sex: all('psex')[i], fun: all('pfun')[i].trim(), likes: all('plikes')[i].trim(), allergy: all('pallergy')[i].trim(), gift: all('pgift')[i].trim() })).filter(p => p.name);
       if (fishGroup) fishGroup = g.id;
     }); close_();
   },
@@ -400,7 +399,6 @@ const CHANGE = {
     else if (!el.checked && c) { if (c.plan != null || (costPlan(trip(), c) != null && c.calc !== 'tips') || costSpent(trip(), c)) { el.checked = true; toast('That one has money on it. Open it in Money to remove it.'); return; } change('', t => { t.costs = t.costs.filter(x => x.id !== c.id); }); }
   },
   part: el => { change(PARTS[el.value].name + (el.checked ? ' added' : ' removed'), t => setPart(t, el.value, el.checked)); again(); },
-  map: el => { const m = [...pasted.result.map]; if (el.value) m.forEach((v, i) => { if (v === el.value) m[i] = ''; }); m[el.dataset.i] = el.value; pasted.result = readSheet(pasted.raw, m); again(); $('#d details').open = true; },
   restore: async el => {
     if (asGuest()) return;
     try {
@@ -498,7 +496,7 @@ function sampleTrip() {
   D[2].items.push(mkItem('08:30', 'Rope drop', { done: true }), mkItem('10:20', 'Test Track', { kind: 'll', ll: 'got', done: true }), mkItem('14:10', "Remy's Ratatouille Adventure", { kind: 'll', ll: 'got' }), mkItem('21:00', 'Fireworks'));
   D[3].items.push(mkItem('08:30', 'Rope drop'), mkItem('', 'Slinky Dog Dash', { kind: 'll' })); D[6].items.push(mkItem('09:00', 'Beach'));
   [['Flights', 1180], ['Hotel', 2140], ['Park tickets', 1650], ['Cruise fare', 3200]].forEach(([n, plan]) => cost(n, { plan, guess: false, paid: true })); cost('Lightning Lane', { plan: 180 }); cost('Souvenirs and merch', { plan: 250 });
-  addSheet(t, readSheet('Stateroom\tFamily Name\tFirst Names\tAges\tFavorites\tAllergies\n7528\tRivera\tAna, Leo\t38F, 7M\tLeo - Goofy\tNone\n6142\tChen\tMay, Theo, Pip\t41F, 40M, 3F\tPip - Dumbo; May - Belle\tTheo - peanuts\n8590\tOkafor\tSam\t29M\tStar Wars\tNo').rows.map(r => ({ ...r, group: 'Kids exchange' })));
+  addSheet(t, readSheet('Stateroom\tFamily Name\tFirst Names\tAges\tFavorites\tAllergies\tCelebrating\n7528\tRivera\tAna, Leo\t38F, 7M\tLeo - Goofy\tNone\tLeo - Birthday\n6142\tChen\tMay, Theo, Pip\t41F, 40M, 3F\tPip - Dumbo; May - Belle\tTheo - peanuts\t\n8590\tOkafor\tSam\t29M\tStar Wars\tNo\tFirst cruise').rows.map(r => ({ ...r, group: 'Kids exchange' })));
   t.fish.groups[0].gifts.push({ id: newId(), x: 'Mini cups', qty: 3, done: true }, { id: newId(), x: 'Candy bags', qty: 3, done: false }); t.fish.cabins[1].done = true; setCruise(t, 4, 7);
   return t;
 }

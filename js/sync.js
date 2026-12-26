@@ -22,7 +22,7 @@ const FIELDS_OF = {
   X: ['dob', 'pass', 'passIss', 'passExp', 'ktn', 'dl', 'ins', 'med', 'c1', 'c1p', 'c2', 'c2p', 'note'],   // a person's documents; never in guestView
   E: ['day', 'cost', 'amt', 'note', 'item', 'n'],
   G: ['name', 'who', 'n'], F: ['group', 'x', 'qty', 'done', 'n'],
-  B: ['group', 'room', 'spot', 'family', 'celebrating', 'notes', 'done', 'people', 'n'],
+  B: ['group', 'room', 'spot', 'family', 'celebrating', 'notes', 'done', 'people', 'more', 'n'],
 };
 // SY is saved together with the trips. shadow: "record/field" -> [json value, stamp]. dirty: paths still to send.
 let SY = { code: '', shadow: {}, dirty: {}, clock: 0, fresh: false };
@@ -43,7 +43,7 @@ function flatten(trips) {
     Object.keys(t.parts).forEach(k => { put(t, 'P', k, { on: 1 }); t.parts[k].forEach(x => put(t, 'L', x.id, { ...ordered(x), part: k })); });
     t.costs.forEach(c => put(t, 'C', c.id, ordered(c))); t.exps.forEach(e => put(t, 'E', e.id, ordered(e))); t.pays.forEach(p => put(t, 'Y', p.id, ordered(p))); t.sched.forEach(p => put(t, 'S', p.id, ordered(p))); t.info.forEach(p => put(t, 'X', p.id, p)); t.marks.forEach(m => put(t, 'M', m.id, m));
     t.fish.groups.forEach(g => { put(t, 'G', g.id, ordered(g)); g.gifts.forEach(x => put(t, 'F', x.id, { ...ordered(x), group: g.id })); });
-    t.fish.cabins.forEach(c => put(t, 'B', c.id, ordered(c)));
+    t.fish.cabins.forEach(c => put(t, 'B', c.id, cabinRec(ordered(c))));
   });
   return out;
 }

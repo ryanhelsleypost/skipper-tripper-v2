@@ -1,17 +1,72 @@
 // Fish Extender: only reachable while a cruise is on the trip.
-// Deliver = one walking list in ship order. Gifts = what to get ready, per group.
+// Deliver = one walking list in ship order. Gifts = who it's for and what to get ready, per group.
 let fishView = 'deliver', fishGroup = '';
+let fishDown = false; try { fishDown = localStorage.getItem(KEY + '-fishdir') === 'down'; } catch (e) {}   // this device's walking order
 
 // Disney ship rooms: the last three digits are the room, the digits before are the deck.
-const roomDigits = r => String(r || '').replace(/\D/g, '');
+const roomDigits = r => (/\d{4,5}/.exec(String(r || '')) || [String(r || '').replace(/\D/g, '')])[0];
 const deckOf = r => { const d = roomDigits(r); return d.length > 3 ? d.slice(0, -3) : ''; };
 const SPOTS = ['Forward', 'Midship', 'Aft'];
 const spotOf = c => { if (c.spot) return c.spot; const d = roomDigits(c.room); if (d.length < 4) return ''; const n = +d.slice(-3); return n < 300 ? 'Forward' : n < 600 ? 'Midship' : 'Aft'; };
-const ageYears = a => { const m = /\d+/.exec(a || ''); return m ? +m[0] : null; };
-const guestLine = p => p.name + (p.age ? ' ' + p.age : '');
-const walkOrder = (a, b) => (+deckOf(a.room) || 99) - (+deckOf(b.room) || 99) || (SPOTS.indexOf(spotOf(a)) + 9) % 9 - (SPOTS.indexOf(spotOf(b)) + 9) % 9 || roomDigits(a.room).localeCompare(roomDigits(b.room), undefined, { numeric: true });
+const walkOrder = (a, b) => { const x = +deckOf(a.room), y = +deckOf(b.room); return !x - !y || (fishDown ? y - x : x - y) || (SPOTS.indexOf(spotOf(a)) + 9) % 9 - (SPOTS.indexOf(spotOf(b)) + 9) % 9 || roomDigits(a.room).localeCompare(roomDigits(b.room), undefined, { numeric: true }); };
 const groupName = (t, id) => (t.fish.groups.find(g => g.id === id) || {}).name || '';
 const placeOf = c => [deckOf(c.room) ? 'Deck ' + deckOf(c.room) : '', spotOf(c)].filter(Boolean).join(', ') || 'Room not set';
+
+// ── People in a cabin ──
+// { id, name, age, sex: 'M' | 'F' | '', likes, allergy, gift, fun }, where fun is what they're celebrating.
+// Synced, sex and fun travel in the cabin's own `more` field. Older versions rewrite `people` whole and would drop them.
+const FUN = ['Birthday', 'First cruise', 'Anniversary', 'Honeymoon', 'Graduation', 'Engagement', 'Retirement', 'Family reunion'];
+const nothing = v => /^(no|none|nope|nil|n\/?a|nka|nkda|not applicable|-+|–|—)\.?$/i.test(v.trim()), orBlank = v => nothing(v) ? '' : v.trim();
+const noAllergy = v => nothing(v) || /^no(ne)?\s+(known\s+)?((food|drug)\s+)?(allerg\w*|known)\.?$/i.test(v.trim());
+const sexOf = v => /^\W*(f|female|girl|woman|w)\b/i.test(v) ? 'F' : /^\W*(m|male|boy|man)\b/i.test(v) ? 'M' : '';
+// "38F", "7 yrs", "18 months" and "21+" as an age and a sex. Reading its own answer again changes nothing.
+function readAge(v) {
+  const s = orBlank(String(v || '')), g = /(?:^|\d|[\s/,(-])(male|female|boy|girl|m|f)\b/i.exec(s), sex = g ? sexOf(g[1]) : '', n = /\d+/.exec(s), mo = /(\d+)\s*-?\s*(mos?|months?)\b/i.exec(s);
+  if (/under\s*1\b|<\s*1\b|infant|newborn|\bbaby\b|\bweeks?\b|\bwks?\b/i.test(s) || (mo && +mo[1] < 12)) return ['Under 1', sex];
+  if (mo) return [String(Math.floor(mo[1] / 12)), sex];
+  if (n) return [/\d0'?s\b/i.test(s) || (+n[0] >= 18 && /\d\s*\+/.test(s)) ? 'Adult' : n[0] === '0' ? 'Under 1' : String(+n[0]), sex];
+  if (/adult|^a$/i.test(s)) return ['Adult', sex];
+  return [s.replace(/(^|[\s/,(-]+)(male|female|boy|girl|m|f)\)?$/i, '').trim(), sex];
+}
+// Makes a person tidy: no age stuck to the name, no sex stuck to the age, no "None" for an allergy. Every phone gets the same answer.
+function cleanGuest(p) {
+  let name = p.name.trim(), age = p.age; const m = /^(.*[^\s,(-])[\s,(-]+(adult|under 1|\d{1,3}\s*[mf]?)\)?$/i.exec(name);
+  if (m && (!age || readAge(m[2])[0] === readAge(age)[0])) { name = m[1]; age = age || m[2]; }
+  const [a, s] = readAge(age), sx = s || (m && age !== m[2] && name === m[1] ? readAge(m[2])[1] : '');
+  return { ...p, name, age: a, sex: p.sex || sx, allergy: noAllergy(p.allergy) ? '' : p.allergy, likes: orBlank(p.likes), fun: orBlank(p.fun) };
+}
+// A cabin as it's synced, and back.
+const cabinRec = c => { const more = {}; c.people.forEach(p => { if (p.sex || p.fun) more[p.id] = { ...(p.sex && { s: p.sex }), ...(p.fun && { c: p.fun }) }; }); return { ...c, people: c.people.map(({ id, name, age, likes, allergy, gift }) => ({ id, name, age, likes, allergy, gift })), more }; };
+const cabinPeople = c => { const more = c.more && typeof c.more === 'object' ? c.more : {}, str = v => typeof v === 'string' ? v : ''; return (Array.isArray(c.people) ? c.people : []).filter(p => p && typeof p === 'object').map(p => { const m = more[p.id] || {}, sex = str(m.s) || str(p.sex); return cleanGuest({ ...mkGuest(), id: String(p.id || '').replace(/[^\w-]/g, '') || newId(), name: str(p.name), age: str(p.age), sex: ['M', 'F'].includes(sex) ? sex : '', likes: str(p.likes), allergy: str(p.allergy), gift: str(p.gift), fun: str(m.c) || str(p.fun) }); }); };
+
+const ageNum = a => a === 'Under 1' ? 0 : /^\d+$/.test(a) ? +a : null;
+const bandOf = p => { const n = ageNum(p.age); return n != null ? (n >= 18 ? 'adult' : n >= 13 ? 'teen' : n >= 5 ? 'kid' : 'little') : /adult/i.test(p.age) ? 'adult' : /teen/i.test(p.age) ? 'teen' : /toddler/i.test(p.age) ? 'little' : /kid|child/i.test(p.age) ? 'kid' : ''; };
+// The surname the people in a cabin share. "Van Dyke" and "de la Cruz" stay whole when two people have it.
+function surname(ppl) {
+  const l = ppl.map(p => p.name.replace(/[,\s]+(jr|sr|ii|iii|iv)\.?$/i, '').trim().split(/\s+/)).filter(w => w.length > 1); if (!l.length) return '';
+  const by = {}; l.forEach(w => { (by[w.at(-1).toLowerCase()] = by[w.at(-1).toLowerCase()] || []).push(w); }); const sets = Object.values(by).sort((a, b) => b.length - a.length), top = sets[0];
+  if (top.length < 2) return sets.length > 1 && sets.length < 3 ? sets.map(s => s[0].at(-1)).join(' and ') : l[0].at(-1);
+  let n = 1; while (top.every(w => w.length > n + 1 && w.at(-n - 1).toLowerCase() === top[0].at(-n - 1).toLowerCase())) n++; return top[0].slice(-n).join(' ');
+}
+const familyOf = c => c.family || surname(c.people);
+const headCount = ppl => { const n = b => ppl.filter(p => bandOf(p) === b).length, k = n('kid') + n('little'), o = n(''); return [n('adult') && plural(n('adult'), 'adult'), n('teen') && plural(n('teen'), 'teen'), k && plural(k, 'kid'), o && (o === ppl.length ? plural(o, 'guest') : `${o} with no age`)].filter(Boolean).join(', '); };
+const cabinAllergy = c => (/Allergy: (.+)/s.exec(c.notes) || ['', ''])[1];
+const partyList = cs => cs.flatMap(c => [...c.people.filter(p => p.fun).map(p => [p.name, c.room, p.fun]), ...(orBlank(c.celebrating) ? [[familyOf(c) || 'Whole cabin', c.room, c.celebrating]] : [])]);
+const partyLine = ([who, room, what]) => `<b>${E(who)}</b> · ${room ? 'Room ' + E(room) : 'No room yet'} · ${E(what)}`;
+
+// One person on a line: name, then small labels, then favorites under it.
+const guestTags = p => `${p.age ? tag(E(p.age)) : ''}${p.sex ? `<span class="tag" aria-label="${p.sex === 'F' ? 'Female' : 'Male'}">${p.sex}</span>` : ''}${p.fun ? tag('🎉 ' + E(p.fun), 'gs') : ''}${p.allergy ? tag('Allergy: ' + E(p.allergy), 'al') : ''}`;
+const guestRow = p => `<span class="gst"><span class="gtop"><b>${E(p.name)}</b>${guestTags(p)}</span>${p.likes ? `<small>${E(p.likes)}</small>` : ''}${p.gift ? `<small>Gift: ${E(p.gift)}</small>` : ''}</span>`;
+function cabinCard(c, group = '') {
+  const al = cabinAllergy(c), note = c.notes.replace(/\.?\s*Allergy: .+/s, '').trim();
+  return `<span class="ctop"><span class="room">${E(c.room || 'No room yet')}</span> <b>${E(familyOf(c))}</b>${c.celebrating ? tag('🎉 ' + E(c.celebrating), 'gs') : ''}${al ? tag('Allergy: ' + E(al), 'al') : ''}</span>${group ? `<small>${E(group)}</small>` : ''}${c.people.map(guestRow).join('') || '<small>No names yet</small>'}${note ? `<small>Note: ${E(note)}</small>` : ''}`;
+}
+
+// Counts for shopping. People whose age isn't on the sheet are said out loud, not guessed.
+function shopRows(cs) {
+  const ps = cs.flatMap(c => c.people), of = b => ps.filter(p => bandOf(p) === b), a = of('adult'), m = a.filter(p => p.sex === 'M').length, f = a.filter(p => p.sex === 'F').length, u = a.length - m - f, none = of('').length;
+  return [[cs.length, cs.length === 1 ? 'Cabin' : 'Cabins'], [ps.length, ps.length === 1 ? 'Person' : 'People'], [a.length, a.length === 1 ? 'Adult' : 'Adults', a.length ? [m && m + ' M', f && f + ' F', u && u + ' not given'].filter(Boolean).join(', ') : ''], [of('teen').length, of('teen').length === 1 ? 'Teen' : 'Teens', '13 to 17'], [of('kid').length, of('kid').length === 1 ? 'Kid' : 'Kids', '5 to 12'], [of('little').length, 'Under 5', of('little').length ? 'No small parts' : ''], ...(none ? [[none, 'No age given']] : [])];
+}
 
 function vFish(t) {
   // Guests see the groups they deliver for, plus any without a name on them.
@@ -20,118 +75,51 @@ function vFish(t) {
   const cabins = F.cabins.filter(c => !fishGroup || c.group === fishGroup).sort(walkOrder), done = cabins.filter(c => c.done).length;
   const seg = t.guestOf ? '' : `<div class="seg">${[['deliver', 'Deliver'], ['gifts', 'Gifts']].map(([k, l]) => `<button class="${fishView === k ? 'go' : 'alt'}" data-a="fishView" data-v="${k}" aria-pressed="${fishView === k}">${l}</button>`).join('')}</div>`;
   const chips = F.groups.length > 1 ? `<div class="wrap" style="margin-bottom:14px">${[['', 'All groups'], ...F.groups.map(g => [g.id, g.name])].map(([k, l]) => `<button class="${fishGroup === k ? 'go' : 'alt'}" style="font-size:15px" data-a="fishGroup" data-v="${E(k)}" aria-pressed="${fishGroup === k}">${E(l)}</button>`).join('')}</div>` : '';
+  const print = cabins.length ? `<button class="txt" data-a="${t.guestOf ? 'printFish' : 'sheet'}" data-v="${t.guestOf ? 'walk' : 'fishPrint'}">Print / Save PDF</button>` : '';
   const top = `<section><div class="row"><h2 class="f">Fish Extender</h2>${t.guestOf ? '' : '<button class="txt" data-a="tab" data-v="plan">Back to Plan</button>'}</div>`;
   const add = t.guestOf ? '' : `<div class="two"><button class="${F.cabins.length ? 'alt' : 'go'}" data-a="sheet" data-v="paste">Paste a sheet</button><button class="alt" data-a="cabin" data-v="">Add a cabin</button></div>`;
   if (t.guestOf && !F.cabins.length) return top + '<p>No cabins to deliver to yet.</p></section>';
   if (!F.cabins.length && !F.groups.length) return top + `<p style="margin-bottom:14px">Bring in the cabins you're gifting to. Copy the rows from your group's sign-up sheet and paste them, or add cabins one at a time.</p>${add}</section>`;
-  if (fishView === 'gifts' && !t.guestOf) return top + seg + chips + '</section>' + F.groups.filter(g => !fishGroup || g.id === fishGroup).map(g => {
-    const cs = F.cabins.filter(c => c.group === g.id), ps = cs.flatMap(c => c.people), little = ps.filter(p => { const y = ageYears(p.age); return y != null && y < 5; }).length;
-    const each = ps.filter(p => p.gift);
-    return `<section><div class="row"><h2 class="f">${E(g.name)}</h2><button class="txt" data-a="group" data-v="${E(g.id)}">Edit</button></div><p class="dim">${plural(cs.length, 'cabin')}, ${plural(ps.length, 'person', 'people')}${little ? `, ${little} under 5` : ''}</p>
+  if (fishView === 'gifts' && !t.guestOf) return top + seg + chips + (print ? `<div class="row"><span class="f"></span>${print}</div>` : '') + '</section>' + F.groups.filter(g => !fishGroup || g.id === fishGroup).map(g => {
+    const cs = F.cabins.filter(c => c.group === g.id).sort(walkOrder), fun = partyList(cs), each = cs.flatMap(c => c.people.filter(p => p.gift).map(p => [p, c]));
+    return `<section><div class="row"><h2 class="f">${E(g.name)}</h2><button class="txt" data-a="group" data-v="${E(g.id)}">Edit</button></div>
+    ${cs.length ? `<div class="sum shop">${shopRows(cs).map(([n, l, x]) => `<div><b>${n}</b><span class="dim">${l}${x ? `<small>${x}</small>` : ''}</span></div>`).join('')}</div>` : '<p class="dim">No cabins in this group yet.</p>'}
+    ${fun.length ? `<div class="party"><h3>🎉 Celebrations</h3><ul>${fun.map(x => `<li>${partyLine(x)}</li>`).join('')}</ul></div>` : ''}
+    <h3 style="margin-top:18px">Gifts to get ready</h3>
     <ul>${g.gifts.map(x => `<li class="it ${x.done ? 'done' : ''}"><button class="ck" data-a="giftDone" data-v="${E(x.id)}" aria-pressed="${x.done}" aria-label="Ready: ${E(x.x)}"><i>${x.done ? '✓' : ''}</i></button><span class="f">${E(x.x)}</span><b>× ${x.qty}</b><button class="txt" data-a="giftDel" data-v="${E(x.id)}" aria-label="Remove ${E(x.x)}">Remove</button></li>`).join('')}</ul>
     <form data-f="gift" data-v="${E(g.id)}" style="display:grid;gap:10px;margin-top:12px"><input id="g-${E(g.id)}" name="x" placeholder="Gift to get ready" aria-label="Gift" maxlength="60" required><div class="grp">${stepper('How many', 'q-' + g.id, 'qty', Math.max(1, cs.length), { min: 1, max: 500 })}</div><button class="alt" style="grid-column:1/-1">Add gift</button></form>
-    ${each.length ? `<h3 style="margin-top:18px">For one person</h3><ul>${each.map(p => { const c = cs.find(c => c.people.includes(p)); return `<li class="it"><span class="f">${E(p.gift)}<br><span class="dim">${E(p.name)}, room ${E(c.room || 'not set')}</span></span></li>`; }).join('')}</ul>` : ''}</section>`;
+    ${each.length ? `<h3 style="margin-top:18px">For one person</h3><ul>${each.map(([p, c]) => `<li class="it"><span class="f">${E(p.gift)}<br><span class="dim">${E(p.name)}, room ${E(c.room || 'not set')}</span></span></li>`).join('')}</ul>` : ''}</section>`;
   }).join('');
+  const decks = [...new Set(cabins.map(c => +deckOf(c.room)).filter(Boolean))].sort((a, b) => a - b), lo = decks[0], hi = decks.at(-1);
+  const way = decks.length > 1 ? `<div class="segc by" role="group" aria-label="Walking order">${[['', 'Going up', lo, hi], ['down', 'Going down', hi, lo]].map(([v, l, a, b]) => `<button class="${fishDown === !!v ? 'on' : ''}" data-a="fishDir" data-v="${v}" aria-pressed="${fishDown === !!v}">${l}<small>Deck ${a} → ${b}</small></button>`).join('')}</div>` : '';
   let zone = null;
-  return top + seg + chips + `<div class="row"><h3 class="f">${done} of ${cabins.length} delivered</h3>${cabins.length ? '<button class="txt" data-a="printFish">Print the list</button>' : ''}</div><div class="bar"><i style="width:${cabins.length ? done / cabins.length * 100 : 0}%"></i></div>
+  return top + seg + chips + `<div class="row"><h3 class="f">${done} of ${cabins.length} delivered</h3>${print}</div><div class="bar"><i style="width:${cabins.length ? done / cabins.length * 100 : 0}%"></i></div>${way}
   ${cabins.map(c => {
     const z = placeOf(c), head = z !== zone ? `<h3 class="zone">${E(z)}</h3>` : ''; zone = z;
-    const al = [...c.people.filter(p => p.allergy).map(p => p.name + ', ' + p.allergy), ...(/Allergy: (.+)/.exec(c.notes) || []).slice(1)];
-    return head + `<div class="fx ${c.done ? 'done' : ''}"><button class="ck" data-a="cabinDone" data-v="${E(c.id)}" aria-pressed="${c.done}" aria-label="Delivered: room ${E(c.room)}"><i>${c.done ? '✓' : ''}</i></button><button class="open" data-a="cabin" data-v="${E(c.id)}"><span class="room">${E(c.room || 'No room yet')}</span> <b>${E(c.family)}</b><br><span class="dim">${E(c.people.map(guestLine).join(', ') || 'No names yet')}${!fishGroup && F.groups.length > 1 && groupName(t, c.group) ? '<br>' + E(groupName(t, c.group)) : ''}</span>${al.length ? `<br><span class="warn">Allergy: ${E(al.join('; '))}</span>` : ''}</button></div>`;
+    return head + `<div class="fx ${c.done ? 'done' : ''}"><button class="ck" data-a="cabinDone" data-v="${E(c.id)}" aria-pressed="${c.done}" aria-label="Delivered: room ${E(c.room)}"><i>${c.done ? '✓' : ''}</i></button><button class="open" data-a="cabin" data-v="${E(c.id)}">${cabinCard(c, !fishGroup && F.groups.length > 1 ? groupName(t, c.group) : '')}</button></div>`;
   }).join('') || '<p class="dim" style="padding:14px 0">No cabins in this group yet.</p>'}<div style="margin-top:18px">${add}</div></section>`;
 }
 
-const guestFields = (p, i) => `<details ${p.name ? '' : 'open'}><summary>${E(guestLine(p)) || 'New person'}${p.allergy ? '&nbsp;<span class="warn">allergy</span>' : ''}</summary><div class="g"><input type="hidden" name="pid" value="${E(p.id)}"><div class="two"><label>Name<input id="pn${i}" name="pname" value="${E(p.name)}" maxlength="60"></label><label>Age<select id="pa${i}" name="page">${['', 'Adult', 'Under 1', ...Array.from({ length: 17 }, (_, n) => String(n + 1))].concat(p.age).filter((x, n, l) => l.indexOf(x) === n).map(x => `<option value="${E(x)}" ${x === p.age ? 'selected' : ''}>${E(x) || 'Not set'}</option>`).join('')}</select></label></div><label>Favorites<input id="pf${i}" name="plikes" value="${E(p.likes)}"></label><label>Allergy, if any<input id="pl${i}" name="pallergy" value="${E(p.allergy)}"></label><label>Gift just for them<input id="pg${i}" name="pgift" value="${E(p.gift)}"></label><p class="dim">Clear the name to remove this person.</p></div></details>`;
+const AGES = ['Adult', 'Under 1', ...Array.from({ length: 17 }, (_, n) => String(n + 1))];
+const guestFields = (p, i) => `<details ${p.name ? '' : 'open'}><summary><span class="gtop"><b>${E(p.name) || 'New person'}</b>${guestTags(p)}</span></summary><div class="g"><input type="hidden" name="pid" value="${E(p.id)}"><label>Name<input id="pn${i}" name="pname" value="${E(p.name)}" maxlength="60"></label><label>Age<select id="pa${i}" name="page"><option value="">Not set</option>${[...AGES, ...(p.age && !AGES.includes(p.age) ? [p.age] : [])].map(x => `<option value="${E(x)}" ${x === p.age ? 'selected' : ''}>${E(x)}</option>`).join('')}</select></label><label>Gender<select id="ps${i}" name="psex">${[['', 'Not set'], ['F', 'Female'], ['M', 'Male']].map(([v, l]) => `<option value="${v}" ${v === p.sex ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Celebrating${pickOrType('pfun', p.fun, [['Celebrating', FUN.map(x => [x, x])]], { blank: 'Nothing set', ph: 'Celebrating' })}</label><label>Favorites<input id="pf${i}" name="plikes" value="${E(p.likes)}"></label><label>Allergy, if any<input id="pl${i}" name="pallergy" value="${E(p.allergy)}"></label><label>Gift just for them<input id="pg${i}" name="pgift" value="${E(p.gift)}"></label><p class="dim">Clear the name to remove this person.</p></div></details>`;
 
-const fishTable = (t, list) => { list = [...list].sort(walkOrder); return `<table><tr><th></th><th>Room</th><th>Where</th><th>Who</th><th>Favorites, gifts</th><th>Allergies, notes</th></tr>${list.map(c => `<tr><td><span class="box"></span></td><td><b>${E(c.room)}</b><br>${E(c.family)}</td><td>${E(placeOf(c))}<br>${E(groupName(t, c.group))}</td><td>${c.people.map(p => E(guestLine(p))).join('<br>')}</td><td>${c.people.filter(p => p.likes || p.gift).map(p => `<b>${E(p.name)}</b>: ${E([p.likes, p.gift && 'gift: ' + p.gift].filter(Boolean).join('; '))}`).join('<br>')}</td><td>${c.people.filter(p => p.allergy).map(p => `<b>${E(p.name)}: ${E(p.allergy)}</b>`).join('<br>')}${c.celebrating ? '<br>Celebrating: ' + E(c.celebrating) : ''}${c.notes ? '<br>' + E(c.notes) : ''}</td></tr>`).join('')}</table>`; };
-function printFish(t) {
-  $('#print').innerHTML = `<h1>${E(t.name)}: Fish Extender deliveries</h1>${fishTable(t, t.fish.cabins.filter(c => !fishGroup || c.group === fishGroup))}`;
+// ── On paper ──
+function walkSheet(t, list) {
+  let zone = null; const many = new Set(list.map(c => c.group)).size > 1;
+  return `<table class="walk"><thead><tr><th></th><th>Cabin</th><th>Family</th><th>Guests</th><th>Allergies</th><th>Celebrating</th></tr></thead><tbody>${[...list].sort(walkOrder).map(c => {
+    const z = placeOf(c), h = z !== zone ? `<tr class="sec"><td colspan="6">${E(z)}</td></tr>` : ''; zone = z; const al = [...c.people.filter(p => p.allergy).map(p => `<b>${E(p.name)}: ${E(p.allergy)}</b>`), ...(cabinAllergy(c) ? [`<b>${E(cabinAllergy(c))}</b>`] : [])];
+    return h + `<tr><td><span class="box">${c.done ? '✓' : ''}</span></td><td class="rm">${E(c.room || 'Not set')}</td><td>${E(familyOf(c))}${many ? `<br><small>${E(groupName(t, c.group))}</small>` : ''}</td><td>${headCount(c.people)}</td><td>${al.join('<br>')}</td><td>${partyList([c]).map(([w, , x]) => `${E(w)}: ${E(x)}`).join('<br>')}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+function prepSheet(cs) {
+  const fun = partyList(cs);
+  return `<p class="pcnt">${shopRows(cs).map(([n, l, x]) => `<span><b>${n}</b> ${l}${x && l !== 'Under 5' ? ` (${x})` : ''}</span>`).join('')}</p>${fun.length ? `<p><b>Celebrations:</b> ${fun.map(([w, r, x]) => `${E(w)}${r ? ` (${E(r)})` : ''}, ${E(x)}`).join('; ')}</p>` : ''}
+  <table><thead><tr>${['Cabin', 'Name', 'Age', 'M/F', 'Favorites', 'Allergies', 'Celebrating'].map(h => `<th>${h}</th>`).join('')}</tr></thead>${[...cs].sort(walkOrder).map(c => { const l = c.people.length ? c.people : [mkGuest()], extra = [c.celebrating && 'Whole cabin celebrating: ' + c.celebrating, c.notes].filter(Boolean).join('. ');
+    return `<tbody>${l.map((p, i) => `<tr class="${i ? '' : 'first'}"><td>${E(c.room || 'Not set')}</td><td>${E(p.name) || 'No names yet'}</td><td>${E(p.age)}</td><td>${p.sex}</td><td>${E(p.likes)}${p.gift ? `${p.likes ? '<br>' : ''}Gift: ${E(p.gift)}` : ''}</td><td><b>${E(p.allergy)}</b></td><td>${E(p.fun)}</td></tr>`).join('')}${extra ? `<tr><td></td><td colspan="6">${E(extra)}</td></tr>` : ''}</tbody>`; }).join('')}</table>`;
+}
+function printFish(t, kind) {
+  const ok = g => (!fishGroup || g.id === fishGroup) && (!t.guestOf || !t.me || !g.who || g.who === t.me), gs = t.fish.groups.filter(ok), cs = t.fish.cabins.filter(c => gs.some(g => g.id === c.group)), prep = kind === 'prep', was = document.title;
+  $('#print').innerHTML = `<h1>${prep ? 'Gift prep' : 'Fish Extender deliveries'}</h1><p>${E(t.name)}${fishGroup ? ', ' + E(groupName(t, fishGroup)) : ''}. ${plural(cs.length, 'cabin')}, ${plural(sum(cs, c => c.people.length), 'guest')}.</p>${prep ? gs.map(g => [g, cs.filter(c => c.group === g.id)]).filter(x => x[1].length).map(([g, l]) => (gs.length > 1 ? `<h2>${E(g.name)}</h2>` : '') + prepSheet(l)).join('') : walkSheet(t, cs)}`;
+  document.title = `${t.name}, ${prep ? 'gift prep' : 'Fish Extender deliveries'}`; addEventListener('afterprint', () => { document.title = was; }, { once: true });   // the PDF takes its name from this
   window.print();
-}
-
-// ── Reading a pasted sign-up sheet ──
-const FIELDS = [['', 'Skip'], ['room', 'Room'], ['family', 'Family name'], ['name', 'First names'], ['age', 'Ages'], ['sex', 'M or F'], ['likes', 'Favorites'], ['allergy', 'Allergies'], ['celebrating', 'Celebrating'], ['group', 'Group'], ['notes', 'Notes']];
-function guessField(h) {
-  const s = String(h || '').toLowerCase().trim();
-  return /last\s*name|surname|family/.test(s) ? 'family' : /first\s*name|name\(s\)|^names?$|guest|person/.test(s) ? 'name' : /state\s*room|cabin|room/.test(s) ? 'room'
-    : /gender|\bsex\b/.test(s) ? 'sex' : /\bages?\b/.test(s) ? 'age' : /charac|favou?rite/.test(s) ? 'likes' : /celebrat|occasion/.test(s) ? 'celebrating'
-    : /allerg|food\s*pref/.test(s) ? 'allergy' : /note/.test(s) ? 'notes' : /\bgroup\b|exchange/.test(s) ? 'group' : '';
-}
-// Tab-separated text, including quoted cells that contain line breaks (how Google Sheets copies them).
-function parseTsv(raw) {
-  const rows = [[]]; let cell = '', q = false; const s = raw.replace(/\r\n?/g, '\n');
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
-    else if (ch === '"' && cell === '' && /"[\t\n]|"$/.test(s.slice(i + 1))) q = true;
-    else if (ch === '\t') { rows.at(-1).push(cell.trim()); cell = ''; }
-    else if (ch === '\n') { rows.at(-1).push(cell.trim()); cell = ''; rows.push([]); }
-    else cell += ch;
-  }
-  rows.at(-1).push(cell.trim());
-  return rows.filter(r => r.some(Boolean));
-}
-const bannerOf = r => { const v = r.filter(Boolean); return v.length === 1 && /\bgroup\b/i.test(v[0]) ? (v[0] === v[0].toUpperCase() ? v[0].toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()) : v[0]) : ''; };
-const isHeader = r => r.map(guessField).filter(Boolean).length >= 3;
-function guessColumns(rows, n) {   // no header row: go by what the cells look like
-  const map = Array(n).fill(''), vals = [...Array(n).keys()].map(c => rows.map(r => r[c] || '').filter(Boolean)), used = new Set();
-  const share = (v, fn) => v.length ? v.filter(fn).length / v.length : 0;
-  const pick = (field, fn) => { let b = -1, bs = .4; vals.forEach((v, c) => { const s = used.has(c) ? 0 : share(v, fn); if (s > bs) { bs = s; b = c; } }); if (b >= 0) { map[b] = field; used.add(b); } };
-  pick('room', x => /^\d{4,5}$/.test(x)); pick('age', x => /\d/.test(x) && /^[\d\s,/.\-MF]+$/i.test(x)); pick('allergy', x => /allerg|^none$|n\/a|nope|peanut|\bnuts?\b|gluten|dairy/i.test(x)); pick('name', x => x.includes(',') && x.length < 60 && /^[^\d]*[A-Za-z]{2,}/.test(x));
-  const avg = c => sum(vals[c], x => x.length) / (vals[c].length || 1);
-  for (let c = 0; c < n; c++) if (!used.has(c) && vals[c].length && avg(c) < 16 && share(vals[c], x => !x.includes(',') && /[A-Za-z]/.test(x)) > .5) { const f = map.includes('name') ? 'family' : 'name'; if (map.includes(f)) break; map[c] = f; used.add(c); }
-  [...Array(n).keys()].filter(c => !used.has(c) && vals[c].length).sort((a, b) => avg(b) - avg(a)).slice(0, 2).forEach((c, i) => { map[c] = i ? 'notes' : 'likes'; });
-  return map;
-}
-const noAllergy = v => /^(no|none|n\/?a|nope|-+|no\s+(known\s+)?(food\s+)?allerg\w*)\.?$/i.test(v.trim());
-// "Ann - Stitch; Bo - Elsa" goes to each person; anything that names nobody is returned as left over.
-function perPerson(text, ppl, field) {
-  const rest = [];
-  text.split(/;|\n/).map(s => s.trim()).filter(Boolean).forEach(seg => {
-    const m = /^([A-Za-z][A-Za-z .'’]{0,24}?)\s*[-:–]\s*(.+)$/.exec(seg), who = m && m[1].trim().toLowerCase();
-    const p = m && ppl.find(p => { const n = p.name.toLowerCase(); return n && (n === who || n.split(/\s+/)[0] === who.split(/\s+/)[0]); });
-    if (p) p[field] = [p[field], m[2].trim()].filter(Boolean).join('; '); else rest.push(seg);
-  });
-  if (rest.length && ppl.length === 1) { ppl[0][field] = [ppl[0][field], ...rest].filter(Boolean).join('; '); return ''; }
-  return rest.join('; ');
-}
-function readSheet(raw, forced) {
-  const grid = parseTsv(raw); if (!grid.length) return null;
-  const n = Math.max(...grid.map(r => r.length)), hi = grid.findIndex(isHeader), data = hi < 0 ? grid.filter(r => !bannerOf(r)) : grid.slice(hi + 1);
-  const map = forced || (hi < 0 ? guessColumns(data, n) : [...Array(n).keys()].map(i => guessField(grid[hi][i])));
-  const heads = hi < 0 ? [...Array(n).keys()].map(i => 'Column ' + (i + 1)) : [...Array(n).keys()].map(i => grid[hi][i] || 'Column ' + (i + 1));
-  const get = (r, f) => { const i = map.indexOf(f); return i < 0 ? '' : r[i] || ''; };
-  let group = grid.slice(0, hi < 0 ? 0 : hi).map(bannerOf).filter(Boolean).at(-1) || '', cur = null; const out = [];
-  const perFamily = data.some(r => /,|\n/.test(get(r, 'name'))) || (map.includes('family') && data.filter(r => get(r, 'room')).length >= data.filter(r => !bannerOf(r) && !isHeader(r)).length);
-  (hi < 0 ? grid : data).forEach(r => {
-    if (bannerOf(r)) { group = bannerOf(r); cur = null; return; }
-    if (isHeader(r)) return;
-    const room = get(r, 'room'), ages = get(r, 'age').split(/,|\n/).map(s => s.trim()), sex = (/[mf]/i.exec(get(r, 'sex')) || [''])[0].toUpperCase();
-    const names = (perFamily ? get(r, 'name').split(/,|\n|\s&\s|\sand\s/) : [get(r, 'name')]).map(s => s.trim()).filter(Boolean);
-    const ppl = names.map((raw, i) => { const g = /\(([MF])\)/i.exec(raw), a = ages[i] || ''; return { ...mkGuest(), name: raw.replace(/\([^)]*\)/g, '').trim(), age: a + (/^\d+$/.test(a) ? (g ? g[1].toUpperCase() : names.length === 1 ? sex : '') : '') }; });
-    if (perFamily || room || !cur) {
-      if (!room && !get(r, 'family') && !ppl.length) return;
-      cur = { ...mkCabin(''), room, family: get(r, 'family'), celebrating: get(r, 'celebrating') }; out.push({ group: get(r, 'group') || group || 'My group', cabin: cur });
-    }
-    cur.people.push(...ppl);
-    const al = get(r, 'allergy'), likes = perPerson(get(r, 'likes'), ppl, 'likes'), left = al && !noAllergy(al) ? perPerson(al, ppl, 'allergy') : '';
-    ppl.forEach(p => { if (noAllergy(p.allergy)) p.allergy = ''; });
-    cur.notes = [cur.notes, get(r, 'notes'), likes && 'Favorites: ' + likes, left && 'Allergy: ' + left].filter(Boolean).join('. ');
-  });
-  return { rows: out, map, heads, guessed: hi < 0 };
-}
-// Same room in the same group is updated, not added twice; delivered ticks and personal gifts stay.
-function addSheet(t, rows) {
-  let added = 0, updated = 0;
-  rows.forEach(({ group, cabin }) => {
-    let g = t.fish.groups.find(g => g.name.trim().toLowerCase() === group.trim().toLowerCase());
-    if (!g) t.fish.groups.push(g = { id: newId(), name: group.trim(), gifts: [] });
-    const old = cabin.room && t.fish.cabins.find(c => c.group === g.id && roomDigits(c.room) === roomDigits(cabin.room));
-    if (old) {
-      updated++;
-      const ppl = cabin.people.map(p => { const o = old.people.find(o => o.name.toLowerCase() === p.name.toLowerCase()); return o ? { ...o, age: p.age || o.age, likes: p.likes || o.likes, allergy: p.allergy || o.allergy } : p; });
-      Object.assign(old, { family: cabin.family || old.family, celebrating: cabin.celebrating || old.celebrating, notes: cabin.notes || old.notes, people: ppl.length ? ppl : old.people });
-    } else { added++; t.fish.cabins.push({ ...cabin, group: g.id }); }
-  });
-  return { added, updated };
 }

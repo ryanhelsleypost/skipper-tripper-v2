@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-25-3';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'Bus Driver Rubber Ducky';
+const VERSION = '2026-12-26-1';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Gone Fishing Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -332,11 +332,11 @@ function cleanTrip(t) {   // fills gaps in saved or restored trips, and drops an
   const f = t.fish || {};
   out.fish = { groups: arr(f.groups).map(g => ({ n: n(g.n, 0), who: str(g.who), id: id_(g.id) || newId(), name: str(g.name), gifts: arr(g.gifts).map(x => ({ n: n(x.n, 0), id: id_(x.id) || newId(), x: str(x.x), qty: n(x.qty, 1), done: !!x.done })) })),
     cabins: arr(f.cabins).map(c => ({ ...mkCabin(id_(c.group)), id: id_(c.id) || newId(), n: n(c.n, 0), room: str(c.room), spot: str(c.spot), family: str(c.family), celebrating: str(c.celebrating), notes: str(c.notes), done: !!c.done,
-      people: arr(c.people).map(p => ({ ...mkGuest(), id: id_(p.id) || newId(), name: str(p.name), age: str(p.age), likes: str(p.likes), allergy: str(p.allergy), gift: str(p.gift) })) })) };
+      people: cabinPeople(c) })) };
   return out;
 }
 const mkCabin = group => ({ id: newId(), group, room: '', spot: '', family: '', celebrating: '', notes: '', done: false, people: [] });
-const mkGuest = () => ({ id: newId(), name: '', age: '', likes: '', allergy: '', gift: '' });
+const mkGuest = () => ({ id: newId(), name: '', age: '', sex: '', likes: '', allergy: '', gift: '', fun: '' });
 function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch (e) {}

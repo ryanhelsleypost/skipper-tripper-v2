@@ -25,7 +25,10 @@ A Disney-first trip planner that also handles other trips. It replaces [skipper]
 - **Park hours start as the usual ones for that month** (2026, in `js/places.js`), shown as "Usually", until someone enters or confirms real ones. Calendar tiles show only short hours by the park's name, like EPCOT (9a–9p), and @ a hop's time; "Usually" and "Checked" are in the day and the run of show.
 - **Run of show** puts travel, park hours, rides, meals, plans and expenses on one timeline.
 
-- **Fish Extender only with a cruise.** It has two views: Deliver (one list in ship order) and Gifts (what to get ready, per group). Pasting a sheet again updates rooms instead of adding them twice.
+- **Fish Extender only with a cruise.** It has two views: Deliver (one list in ship order) and Gifts (what to get ready, per group). Pasting a sheet again updates rooms instead of adding them twice, and delivered ticks and personal gifts stay.
+- **People in a cabin** (`js/fish.js`) each have a name, age, sex, favorites, allergy, celebration and gift, on their own line. Never stick an age to a name. Sex and celebration sync in the cabin's own `more` field, since older versions rewrite `people`. Old cabins are tidied by `cleanGuest` each time they're read, so there's no one-time migration to run twice; None, N/A, No and - are never an allergy.
+- **The sheet reader** (`js/signup.js`) takes one row per person or per cabin. A blank cabin number belongs to the cabin above, except right after a repeated header. It always shows what it found before importing.
+- **Fish Extender on paper:** a walking sheet by deck, and a gift prep sheet with everyone. Walking order (going up or down) is remembered on each device.
 - **No import from the old Skipper.** Trips start fresh here.
 
 - **Restoring a backup never loses changes quietly.** If a trip here differs from the file, it says what would be lost and asks. Guests can't restore over their copy.
