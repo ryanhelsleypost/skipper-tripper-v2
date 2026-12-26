@@ -12,9 +12,9 @@ function rebuildEats(shadow) {
 }
 const mergeEats = () => { const seen = keysOf(SY.shadow); return cleanEats([...rebuildEats(SY.shadow), ...S.eats.filter(p => !seen.has('eats~A~' + p.id))]); };
 const eatNames = () => S.eats.map(p => p.name).sort((a, b) => a.localeCompare(b));
-const saveEat = name => { if (name.trim() && !eatFor(name) && !QUICK.includes(name.trim())) S.eats = cleanEats([...S.eats, { name }]); };
+const saveEat = name => { if (name.trim() && !eatFor(name) && !NOWHERE.includes(name.trim())) S.eats = cleanEats([...S.eats, { name }]); };
 // Places picked on any trip, minus the ones saved.
-const ateAt = () => [...new Set(S.trips.filter(mine).flatMap(t => t.days).flatMap(d => d.items).filter(x => x.meal && x.x !== MEALS[x.meal][0] && !QUICK.includes(x.x) && !eatFor(x.x)).map(x => x.x))].sort((a, b) => a.localeCompare(b));
+const ateAt = () => [...new Set(S.trips.filter(mine).flatMap(t => t.days).flatMap(d => d.items).filter(x => x.meal && x.x !== MEALS[x.meal][0] && !NOWHERE.includes(x.x) && !eatFor(x.x)).map(x => x.x))].sort((a, b) => a.localeCompare(b));
 const FAST = ["Chick-fil-A", "McDonald's", "Wendy's", 'Taco Bell', 'Chipotle', 'Panera Bread', 'Five Guys', 'Shake Shack', 'Subway', "Dunkin'", 'Publix deli', 'Waffle House'];
 let eatsBack = null;   // the Food form that opened this list, if one did
 SHEETS.eats = () => { const used = ateAt().slice(0, 20), fast = FAST.filter(n => !eatFor(n) && !used.includes(n)), chips = l => `<div class="wrap">${l.map(n => `<button type="button" class="alt" data-a="saveEat" data-v="${E(n)}">+ ${E(n)}</button>`).join('')}</div>`;
@@ -34,7 +34,7 @@ SHEETS.food = id => {
   const t = trip(), d = t.days.find(d => d.id === id), at = k => d.items.find(x => x.meal === k), named = k => { const x = at(k); return x && x.x !== MEALS[x.meal][0]; }, open = ['b', 'l', 'd', 's'].filter(k => !named(k)), k0 = open.includes('l') && !showsMeals(t, d) ? 'l' : open[0] || 's', saved = eatNames();
   const lists = placesFor(t, d, k0).filter(([l]) => l !== 'Quick' && l !== 'Saved places').map(([l, ps]) => [l, ps.map(p => [p, p])]);
   return head('Add food', `<form data-f="food" data-v="${E(id)}">${radios('meal', Object.entries(MEALS).map(([k, m]) => [k, m[0]]), k0, true)}
-    <b class="cap">${saved.length ? 'Saved places' : 'Quick picks'}</b>${chipPick('fav', [...saved, ...QUICK.filter(q => !saved.includes(q))])}<button type="button" class="txt" data-a="eats">${saved.length ? 'Edit saved places' : 'Add saved places'}</button>
+    <b class="cap">${saved.length ? 'Saved places' : 'Quick picks'}</b>${chipPick('fav', [...saved, ...NOWHERE.filter(q => !saved.includes(q))])}<button type="button" class="txt" data-a="eats">${saved.length ? 'Edit saved places' : 'Add saved places'}</button>
     <div class="grp"><label>Somewhere else${pickOrType('x', '', lists, { ph: 'Place name' })}</label><label class="sw"><span>Save this place for next time</span><input type="checkbox" name="keep"></label></div>
     <div class="grp"><label>Time<input type="time" name="t"></label>${stepper('Price for everyone', 'fofe', 'fee', '', { max: 9999, step: 5, money: true, blank: true })}<label class="sw"><span>Reservation booked</span><input type="checkbox" name="res"></label></div>
     <button class="go">Add food</button></form>`);

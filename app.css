@@ -413,3 +413,9 @@ main .dy{border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;p
 .dropl{position:absolute;inset:36px 6px auto;box-shadow:0 3px 12px #0006;background:var(--gold);color:#10243c;font-size:14px;font-weight:700;line-height:1.25;text-align:center;border-radius:9px;padding:6px;pointer-events:none}
 .swd{border-left:6px solid var(--c)}.swd.tone-none{--c:#8292a6}
 dialog>.adr{flex-wrap:wrap}dialog>.adr .plus{flex:1 0 100%}dialog>.adr .mvb{flex:1 1 auto;font-size:15px;padding-inline:8px}.frow .adr{flex-wrap:wrap}
+/* Dining breakdown, and Quick Serve or Sit-down on a meal */
+.meal>.srv,.grp>.srv{display:flex;min-height:0!important;margin:4px 12px 10px;padding:2px!important;gap:0}.srv .ch{min-height:0!important;padding:0!important}.srv .ch>span{padding:8px 4px}
+.dn .dy,.dn .dnf{display:block;padding:0 16px!important;min-height:0}.dn .dnf{display:flex;align-items:center;gap:12px;padding-block:9px!important}.dn .dnf small{display:block;font-size:14px;color:var(--dim)}.dn .amt{font-weight:600}.dn .dnf.tot{font-size:18px}
+dialog .dn .dy{border:0;border-radius:0;margin:0;background:none}dialog .dn .dy summary{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 0;color:var(--ink);font-size:17px;font-weight:400}.dn .dy ul{margin:0 0 10px;padding:0;background:none!important;border:0!important}.dn .dy li{list-style:none;padding:0;border-top:1px solid var(--line)}.dn .dy .dim{margin:0 0 8px}
+.dnr{display:flex;width:100%;align-items:center;gap:12px;text-align:left;background:none!important;padding:9px 0;min-height:52px;font-size:16px;border-radius:0}.dnr b{font-weight:600}.dnr small{display:block;font-size:14px;color:var(--dim);font-weight:400}.dnr .tag{display:inline-block;margin-top:3px}
+.dn .f{flex:1;min-width:0}

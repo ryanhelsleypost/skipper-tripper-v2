@@ -22,7 +22,7 @@ const ACT = {
   layout: () => { behind = null; close_(); oneColumn = !oneColumn; try { localStorage.setItem(KEY + '-layout', oneColumn ? 'one' : ''); } catch (e) {} draw(); },
   tab: b => go(b.v), close: close_, trips: () => open_('trips'), sheet: b => { if (b.v === 'paste') pasted = null; from(); open_(b.v); },
   part: b => TRAVEL.includes(b.v) ? go('travel') : open_('part', b.v), day: (b, el) => { const inside = el && $('#d').contains(el); behind = null; open_('day', b.v); if (inside && isWide()) $('#d .strip [aria-current]').focus({ preventScroll: true }); }, edit: b => { from(); const t = trip(), k = TRAVEL.find(k => (t.parts[k] || []).some(x => x.id === b.v)); open_((t.parts.hotel || []).some(x => x.id === b.v) ? 'hotel' : k === 'flight' ? 'flight' : k ? 'ground' : 'edit', b.v); }, ground: b => { from(); open_('ground', b.v); }, flight: b => { from(); open_('flight', b.v); }, endDay: b => open_('endDay', b.v), exp: b => open_('exp', b.v), cabin: b => open_('cabin', b.v), group: b => open_('group', b.v),
-  cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && isLane(c) && laneBudget(trip()) != null ? 'lanes' : c && isExc(c) && excBudget(trip()) != null ? 'excs' : c && c.calc === 'meals' ? 'meals' : c && c.calc === 'palo' ? 'palo' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
+  cost: b => { const c = trip().costs.find(c => c.id === b.v); open_(c && isLane(c) && laneBudget(trip()) != null ? 'lanes' : c && isExc(c) && excBudget(trip()) != null ? 'excs' : c && c.calc === 'meals' ? (mealBudget(trip()) != null ? 'dining' : 'meals') : c && c.calc === 'palo' ? 'palo' : c && c.calc ? 'cruiseCosts' : 'cost', b.v); },
   look: b => { look = +b.v; if (S.tab !== 'today') S.tab = 'today'; draw(); }, filter: b => { filter = b.v; draw(); }, moneyView: b => { moneyView = b.v; draw(); },
   jump: () => $('#day' + liveDay(trip())).scrollIntoView({ behavior: calm() }),
   pickTrip: b => { S.cur = b.v; $('#toast').hidden = true; fishGroup = ''; go(liveDay(trip()) >= 0 ? 'today' : 'plan'); },
@@ -227,8 +227,9 @@ function saveDay(o, id) {
       if (!x) { d.items.push(x = mkItem(m[1], m[0], { kind: 'meal', meal: k })); d.skip = d.skip.filter(y => y !== k); }
       if (amt !== x.budget) { x.budget = amt; x.auto = false; }
       if (k === 's') return;
-      const moved = (place || m[0]) !== x.x; x.x = place || m[0]; x.t = o['t_' + k] || '';
+      const moved = (place || m[0]) !== x.x, shown = serveOf(x); x.x = place || m[0]; x.t = o['t_' + k] || '';
       if (!place || moved) { x.res = false; x.conf = ''; } else { x.res = !!o['r_' + k]; if ('c_' + k in o) x.conf = o['c_' + k].trim(); }
+      if (moved) x.serve = ''; else setServe(x, shown, o['v_' + k]);
     });
   });
 }
@@ -287,7 +288,7 @@ const FORM = {
     if (had && had.x !== m[0]) { toast(`${m[0]} is already ${had.x}. Pick another meal, or change it on the day.`); return; }
     change('Food added', t => {
       const d = t.days.find(d => d.id === b.v), fee = num(o.fee); let x = d.items.find(x => x.meal === k); if (!x) d.items.push(x = mkItem(showsMeals(t, d) ? m[1] : '', m[0], { kind: 'meal', meal: k }));
-      d.skip = d.skip.filter(y => y !== k); x.x = name; x.res = !!o.res; if (o.t) x.t = o.t; if (fee != null) { x.budget = fee; x.auto = false; }
+      d.skip = d.skip.filter(y => y !== k); x.x = name; x.serve = ''; x.res = !!o.res; if (o.t) x.t = o.t; if (fee != null) { x.budget = fee; x.auto = false; }
       if (x.budget != null && !t.costs.some(c => c.calc === 'meals')) t.costs.push(mkCost('Meals and snacks')); if (o.keep) saveEat(name);
     }); finish();
   },
@@ -316,7 +317,7 @@ const FORM = {
   edit: (o, b) => {
     const own = find(trip(), b.v), dest = own && own.meal && trip().days.find(d => d.id === o.day), clash = dest && !dest.items.includes(own) && placedMeal(dest, own.meal, own); if (clash) { toast(`${MEALS[own.meal][0]} is already ${clash.x} that day. Use Move one thing on the day to trade them.`); return; }
     change('Saved', t => {
-      const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)); x.x = o.x.trim(); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll; if ('fee' in o) x.fee = num(o.fee);
+      const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)), shown = x.meal ? serveOf(x) : ''; x.x = o.x.trim(); if (x.meal) setServe(x, shown, o.serve); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll; if ('fee' in o) x.fee = num(o.fee);
       if (!from) { x.ok = !!o.ok; if ('who' in o) x.who = o.who; if ('day' in o) x.day = o.day; }
       else if (o.day && o.day !== from.id) { (x.meal ? carryMeal : carryItem)(t, x, from, t.days.find(d => d.id === o.day)); applyRates(t); }
     }); finish();
