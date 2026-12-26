@@ -200,5 +200,5 @@ const RENTALS = ['Alamo', 'Avis', 'Budget', 'Dollar', 'Enterprise', 'Hertz', 'Na
 // [name, what the trip needs for it to be offered]
 const COST_PICKS = {
   'Pay ahead': [['Flights'], ['Hotel'], ['Rental car'], ['Parking'], ['Park tickets', 'parks'], ['Event tickets'], ['Cruise fare', 'cruise'], ['Crew tips', 'cruise'], ['Fish Extender gifts', 'cruise'], ['Travel insurance'], ['Animal care']],
-  'Set aside for the trip': [['Meals and snacks'], ['Souvenirs and merch'], ['Lightning Lane', 'parks'], ['Excursions'], ['Palo', 'dcl'], ['Drinks', 'cruise'], ['Specialty dining', 'cruise'], ['Rides'], ['Photos'], ['Spa'], ['Cash tips'], ['Extras']],
+  'Set aside for the trip': [['Meals and snacks'], ['Souvenirs and merch'], ['Lightning Lane', 'parks'], ['Excursions'], ['Palo', 'dcl'], ['Specialty dining', 'cruise'], ['Rides'], ['Photos'], ['Spa'], ['Cash tips'], ['Extras']],
 };

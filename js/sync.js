@@ -6,7 +6,7 @@
 const DB = 'https://heath-19fe4-default-rtdb.firebaseio.com/ledgers/';
 
 const FIELDS_OF = {
-  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drink', 'drinkKid', 'palo', 'paloN', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat', 'club', 'conc', 'dvc', 'dvcHome', 'resort', 'pkg', 'checkIn'],
+  T: ['name', 'kind', 'start', 'adults', 'kids', 'nights', 'tip', 'drinksMigrated', 'drink', 'drinkKid', 'palo', 'paloN', 'rates', 'people', 'names', 'guest', 'board', 'leave', 'repack', 'vessel', 'route', 'home', 'room', 'pat', 'club', 'conc', 'dvc', 'dvcHome', 'resort', 'pkg', 'checkIn'],
   M: ['s', 'on'],
   H: ['name', 'kid', 'dob', 'pass', 'passIss', 'passExp', 'ktn', 'dl', 'ins', 'med', 'c1', 'c1p', 'c2', 'c2p', 'note'],   // one of your people, under "folk" and not a trip; never in guestView
   U: ['club', 'dvc', 'resort', 'pts'],                                           // memberships, one record under "me"
@@ -15,7 +15,7 @@ const FIELDS_OF = {
   P: ['on'],                                                                    // part of the trip switched on
   D: ['title', 'type', 'skip', 'pass', 'passEach', 'hops', 'ship', 'port', 'ashore', 'aboard', 'tender', 'night', 'memo', 'eeh', 'eehT', 'eehE', 'park', 'hours', 'checked', 'n'],
   I: ['day', 't', 'x', 'kind', 'done', 'budget', 'meal', 'll', 'auto', 'res', 'conf', 'fee', 'serve', 'n'],
-  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'stay', 'dvc', 'view', 'n'],          // a flight, hotel, packing... line
+  L: ['part', 'x', 'ok', 'day', 't', 'done', 'who', 'f', 'fee', 'both', 'stay', 'dvc', 'view', 'bus', 'n'],          // a flight, hotel, packing... line
   C: ['name', 'plan', 'guess', 'paid', 'calc', 'onTrip', 'memo', 'due', 'n'],
   Y: ['cost', 'amt', 'on', 'note', 'n'],                                          // a payment toward a cost
   S: ['name', 'amt', 'on', 'until', 'cost', 'cov', 'paid', 'note', 'set', 'n'],   // a row of the payment plan; never in guestView
@@ -150,12 +150,13 @@ function connect() {
   stream = listen('st2e-' + SY.code + '/r', (path, data) => {
     const first = !ready, hit = takeIn(path, data); ready = true; setSync('ok');
     if (hit || (first && SY.fresh)) applyShared(first); else save();
+    if (foldAll()) { prev = null; save(); gentleDraw(); }
     if (first) { watchTicks(); soon(50); gatherFolk(); }
   }, s => { if (s !== 'ok') ready = false; setSync(s); });
 }
 function soon(ms = 700) { showSync(); clearTimeout(sendTimer); sendTimer = setTimeout(send, ms); }
 async function send() {
-  const paths = Object.keys(SY.dirty).slice(0, 400);
+  const paths = Object.keys(SY.dirty).sort((a, b) => b.endsWith('/drinksMigrated') - a.endsWith('/drinksMigrated')).slice(0, 400);
   if (!SY.code || !ready || sending || !paths.length) return;
   sending = true; const code = SY.code, body = {}; paths.forEach(p => { if (SY.shadow[p]) body[p] = JSON.stringify(SY.shadow[p]); });
   try {
