@@ -51,7 +51,22 @@ function surname(ppl) {
 const familyOf = c => c.family || surname(c.people);
 const headCount = ppl => { const n = b => ppl.filter(p => bandOf(p) === b).length, k = n('kid') + n('little'), o = n(''); return [n('adult') && plural(n('adult'), 'adult'), n('teen') && plural(n('teen'), 'teen'), k && plural(k, 'kid'), o && (o === ppl.length ? plural(o, 'guest') : `${o} with no age`)].filter(Boolean).join(', '); };
 const cabinAllergy = c => (/Allergy: (.+)/s.exec(c.notes) || ['', ''])[1];
-const partyList = cs => cs.flatMap(c => [...c.people.filter(p => p.fun).map(p => [p.name, c.room, p.fun]), ...(orBlank(c.celebrating) ? [[familyOf(c) || 'Whole cabin', c.room, c.celebrating]] : [])]);
+// What's left of a cabin's own celebration once the ones its people already have are taken out. Older versions copied the first person's
+// onto the cabin ("Donna's birthday"), so it would show twice. One that names someone else, or is a different occasion, stays.
+const FUN_KINDS = [/birthday|\bb-?day|turning \d/i, /anniv/i, /honeymoon/i, /graduat/i, /(first|1st)( \w+)? (cruise|sailing)/i, /wedding|married/i, /engage/i, /retire/i, /reunion/i], funKinds = s => FUN_KINDS.filter(k => k.test(s));
+function wholeFun(c) {
+  const all = orBlank(c.celebrating), ps = c.people.filter(p => p.fun); if (!all || !ps.length) return all;
+  const flat = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), words = p => flat(p.name).split(' '), known = new Set([...c.people.flatMap(words), ...flat(c.family).split(' '), 'it', 'let', 'he', 'she', 'today']);
+  const covered = x => {
+    const w = flat(x).split(' '), named = c.people.filter(p => w.some(y => y === words(p)[0] || y === words(p)[0] + 's')), who = named.length ? named : ps, kinds = funKinds(x);
+    const other = [...x.matchAll(/([\p{L}]+)['’]s\b/gu)].map(m => m[1]).concat((/^\s*([\p{L}]+)\s*[-:–]\s/u.exec(x) || []).slice(1)).some(n => !known.has(n.toLowerCase()) && !funKinds(n).length); if (other) return false;
+    if (kinds.length) return kinds.every(k => named.length ? named.every(p => k.test(p.fun)) : who.some(p => k.test(p.fun)));
+    const rest = w.filter(y => !named.some(p => words(p).includes(y))).join(' '); return !rest || who.some(p => flat(p.fun).includes(rest));
+  };
+  if (ps.some(p => flat(p.fun) === flat(all))) return '';
+  return all.split(/[;\n]|,(?=\s)/).map(s => s.trim()).filter(s => s && !covered(s)).join('; ');
+}
+const partyList = cs => cs.flatMap(c => [...c.people.filter(p => p.fun).map(p => [p.name, c.room, p.fun]), ...(wholeFun(c) ? [[familyOf(c) || 'Whole cabin', c.room, wholeFun(c)]] : [])]);
 const partyLine = ([who, room, what]) => `<b>${E(who)}</b> · ${room ? 'Room ' + E(room) : 'No room yet'} · ${E(what)}`;
 
 // One person on a line: name, then small labels, then favorites under it.
@@ -59,7 +74,7 @@ const guestTags = p => `${p.age ? tag(E(p.age)) : ''}${p.sex ? `<span class="tag
 const guestRow = p => `<span class="gst"><span class="gtop"><b>${E(p.name)}</b>${guestTags(p)}</span>${p.likes ? `<small>${E(p.likes)}</small>` : ''}${p.gift ? `<small>Gift: ${E(p.gift)}</small>` : ''}</span>`;
 function cabinCard(c, group = '') {
   const al = cabinAllergy(c), note = c.notes.replace(/\.?\s*Allergy: .+/s, '').trim();
-  return `<span class="ctop"><span class="room">${E(c.room || 'No room yet')}</span> <b>${E(familyOf(c))}</b>${c.celebrating ? tag('🎉 ' + E(c.celebrating), 'gs') : ''}${al ? tag('Allergy: ' + E(al), 'al') : ''}</span>${group ? `<small>${E(group)}</small>` : ''}${c.people.map(guestRow).join('') || '<small>No names yet</small>'}${note ? `<small>Note: ${E(note)}</small>` : ''}`;
+  return `<span class="ctop"><span class="room">${E(c.room || 'No room yet')}</span> <b>${E(familyOf(c))}</b>${wholeFun(c) ? tag('🎉 ' + E(wholeFun(c)), 'gs') : ''}${al ? tag('Allergy: ' + E(al), 'al') : ''}</span>${group ? `<small>${E(group)}</small>` : ''}${c.people.map(guestRow).join('') || '<small>No names yet</small>'}${note ? `<small>Note: ${E(note)}</small>` : ''}`;
 }
 
 // Counts for shopping. People whose age isn't on the sheet are said out loud, not guessed.
@@ -114,7 +129,7 @@ function walkSheet(t, list) {
 function prepSheet(cs) {
   const fun = partyList(cs);
   return `<p class="pcnt">${shopRows(cs).map(([n, l, x]) => `<span><b>${n}</b> ${l}${x && l !== 'Under 5' ? ` (${x})` : ''}</span>`).join('')}</p>${fun.length ? `<p><b>Celebrations:</b> ${fun.map(([w, r, x]) => `${E(w)}${r ? ` (${E(r)})` : ''}, ${E(x)}`).join('; ')}</p>` : ''}
-  <table><thead><tr>${['Cabin', 'Name', 'Age', 'M/F', 'Favorites', 'Allergies', 'Celebrating'].map(h => `<th>${h}</th>`).join('')}</tr></thead>${[...cs].sort(walkOrder).map(c => { const l = c.people.length ? c.people : [mkGuest()], extra = [c.celebrating && 'Whole cabin celebrating: ' + c.celebrating, c.notes].filter(Boolean).join('. ');
+  <table><thead><tr>${['Cabin', 'Name', 'Age', 'M/F', 'Favorites', 'Allergies', 'Celebrating'].map(h => `<th>${h}</th>`).join('')}</tr></thead>${[...cs].sort(walkOrder).map(c => { const l = c.people.length ? c.people : [mkGuest()], extra = [wholeFun(c) && 'Whole cabin celebrating: ' + wholeFun(c), c.notes].filter(Boolean).join('. ');
     return `<tbody>${l.map((p, i) => `<tr class="${i ? '' : 'first'}"><td>${E(c.room || 'Not set')}</td><td>${E(p.name) || 'No names yet'}</td><td>${E(p.age)}</td><td>${p.sex}</td><td>${E(p.likes)}${p.gift ? `${p.likes ? '<br>' : ''}Gift: ${E(p.gift)}` : ''}</td><td><b>${E(p.allergy)}</b></td><td>${E(p.fun)}</td></tr>`).join('')}${extra ? `<tr><td></td><td colspan="6">${E(extra)}</td></tr>` : ''}</tbody>`; }).join('')}</table>`;
 }
 function printFish(t, kind) {

@@ -101,7 +101,8 @@ function addSheet(t, rows) {
     updated++; const had = [old, ...twins].flatMap(c => c.people);   // an older import could make one cabin for each person: they join up here
     const used = new Set(), ppl = cabin.people.map(p => { const o = had.find(o => !used.has(o.id) && nameKey(o.name) === nameKey(p.name)); if (!o) return p; used.add(o.id); return { ...o, ...Object.fromEntries(['age', 'sex', 'likes', 'allergy', 'fun'].map(k => [k, p[k] || o[k]])) }; });
     const gifted = had.filter(o => o.gift && !used.has(o.id));   // someone you set a gift aside for isn't dropped
-    Object.assign(old, { room: cabin.room || old.room, family: cabin.family || old.family, celebrating: cabin.celebrating || (ppl.some(p => p.fun && nameKey(p.fun) === nameKey(old.celebrating)) ? '' : old.celebrating), notes: cabin.notes || old.notes, done: old.done || twins.some(c => c.done), people: ppl.length ? [...ppl, ...gifted] : had });
+    Object.assign(old, { room: cabin.room || old.room, family: cabin.family || old.family, celebrating: cabin.celebrating || old.celebrating, notes: cabin.notes || old.notes, done: old.done || twins.some(c => c.done), people: ppl.length ? [...ppl, ...gifted] : had });
+    old.celebrating = wholeFun(old);   // people carry their own now
     t.fish.cabins = t.fish.cabins.filter(c => !twins.includes(c));
   });
   return { added, updated };
