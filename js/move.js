@@ -3,6 +3,7 @@
 let moveAsk = null, moved = '';   // a meal waiting on "swap or replace", and what was just moved
 // Said in the sheet with its own Undo, since a phone can't tap the usual message while a sheet is open.
 const moveAs = (msg, fn) => { moved = msg; change('', fn); };
+const movedBar = () => `${moved && prev ? `<div class="grp mvd" role="status"><div><span class="f">${E(moved)}</span><button type="button" class="txt" data-a="undo">Undo</button></div></div>` : ''}`;
 const dayNum = (t, id) => t.days.findIndex(d => d.id === id);
 const dayName = (t, d) => dayLabel(t, t.days.indexOf(d));
 const plainMeal = x => x.x === MEALS[x.meal][0];
@@ -38,11 +39,10 @@ function moveDays(t, d, key) {
   });
 }
 SHEETS.move = id => {
-  const t = trip(), d = t.days.find(d => d.id === id), l = movable(t, d), swaps = canSwap(t, d) ? t.days.filter(x => x !== d && canSwap(t, x)) : [], opt = x => `<option value="${E(x.id)}">${dayName(t, x)}${parksOf(x).length ? ', ' + E(parksOf(x).map(p => SHORT[p] || p).join(' and ')) : ''}</option>`;
+  const t = trip(), d = t.days.find(d => d.id === id), l = movable(t, d), opt = x => `<option value="${E(x.id)}">${dayName(t, x)}${parksOf(x).length ? ', ' + E(parksOf(x).map(p => SHORT[p] || p).join(' and ')) : ''}</option>`;
   const ask = moveAsk && moveAsk.from === id ? moveAsk : null, mine_ = ask && find(t, ask.id), to = ask && t.days.find(x => x.id === ask.to), other = to && mine_ && placedMeal(to, mine_.meal, mine_);
-  if (other) return head('Move or swap', `<div class="g"><p><b>${MEALS[mine_.meal][0]} on ${dayName(t, to)} is already ${E(other.x)}.</b> What should happen to it?</p><button class="go" data-a="moveMeal" data-v="swap">Trade places</button><button class="alt" data-a="moveMeal" data-v="replace">Replace ${E(other.x)}</button><button class="txt" data-a="moveMeal" data-v="">Leave both alone</button></div>`);
-  return head('Move or swap', `<div class="g">${moved && prev ? `<div class="grp mvd" role="status"><div><span class="f">${E(moved)}</span><button type="button" class="txt" data-a="undo">Undo</button></div></div>` : ''}${l.length ? `<b class="cap">Move one thing</b><div class="grp mvs">${l.map(x => { const ds = moveDays(t, d, x.key); return `<label><i aria-hidden="true">${x.icon}</i><span class="f">${E(x.name)}${x.time ? `<small>${clock(x.time)}</small>` : ''}</span>${ds.length ? `<select data-c="move" data-k="${E(x.key)}" aria-label="Move ${E(x.name)} to"><option value="">Move to</option>${ds.map(opt).join('')}</select>` : '<span class="dim">No other day fits</span>'}</label>`; }).join('')}</div>${l.some(x => x.key.startsWith('park')) ? '<p class="dim">A park takes its Lightning Lane with it. Meals stay on this day.</p>' : ''}` : '<p class="dim">Nothing on this day to move yet.</p>'}
-    ${swaps.length ? `<b class="cap">Swap the whole day</b><div class="grp mvs"><label><i aria-hidden="true">🔄</i><span class="f">Swap with</span><select data-c="swapDay" data-k="${E(id)}" aria-label="Swap this day with"><option value="">Choose</option>${swaps.map(opt).join('')}</select></label></div><p class="dim">Trades parks, Lightning Lane, meals, events and plans. Flights, cars and hotels stay put.</p>` : ''}<button type="button" class="txt wide1" data-a="day" data-v="${E(id)}">Back</button></div>`);
+  if (other) return head('Move one thing', `<div class="g"><p><b>${MEALS[mine_.meal][0]} on ${dayName(t, to)} is already ${E(other.x)}.</b> What should happen to it?</p><button class="go" data-a="moveMeal" data-v="swap">Trade places</button><button class="alt" data-a="moveMeal" data-v="replace">Replace ${E(other.x)}</button><button class="txt" data-a="moveMeal" data-v="">Leave both alone</button></div>`);
+  return head('Move one thing', `<div class="g">${movedBar()}${l.length ? `<div class="grp mvs">${l.map(x => { const ds = moveDays(t, d, x.key); return `<label><i aria-hidden="true">${x.icon}</i><span class="f">${E(x.name)}${x.time ? `<small>${clock(x.time)}</small>` : ''}</span>${ds.length ? `<select data-c="move" data-k="${E(x.key)}" aria-label="Move ${E(x.name)} to"><option value="">Move to</option>${ds.map(opt).join('')}</select>` : '<span class="dim">No other day fits</span>'}</label>`; }).join('')}</div>${l.some(x => x.key.startsWith('park')) ? '<p class="dim">A park takes its Lightning Lane with it. Meals stay on this day.</p>' : ''}` : '<p class="dim">Nothing on this day to move yet.</p>'}<button type="button" class="txt wide1" data-a="day" data-v="${E(id)}">Back</button></div>`);
 };
 
 // ── Moving ──
@@ -95,13 +95,57 @@ ACT.moveMeal = b => {
 };
 
 // ── Swapping two days ──
-const canSwap = (t, d) => !['cruise', 'travel'].includes(typeOf(t, d)) && !atSea(t, d);
-const DAY_OWN = ['title', 'type', 'park', 'hops', 'pass', 'passEach', 'eeh', 'eehT', 'eehE', 'memo', 'skip', 'items'];
-CHANGE.swapDay = el => {
-  const t = trip(), a = t.days.find(d => d.id === el.dataset.k), b = t.days.find(d => d.id === el.value); if (!a || !b) return; const booked = [a, b].some(d => d.items.some(x => x.res));
-  moveAs(`Swapped ${dayName(t, a)} and ${dayName(t, b)}${booked ? '. Change any real reservations too' : ''}`, t => {
-    DAY_OWN.forEach(k => { [a[k], b[k]] = [b[k], a[k]]; });
-    [a, b].forEach(d => { [d, ...d.hops].forEach(p => { p.hours = p.checked = ''; }); d.items.forEach(x => withSpending(t, x, d)); if (isAuto(d)) d.title = autoTitle(t, d); });
-    fillHours(t); applyRates(t);
-  }); setTimeout(again);
+// The plans trade places: parks, Lightning Lane, meals, events and notes. Flights, cars and hotels belong to their dates and stay,
+// and so does a day being a Travel day. Cruise days never take part. With nothing on the other day, a swap is simply a move.
+const canSwap = (t, d) => typeOf(t, d) !== 'cruise' && !atSea(t, d);
+const pinned = (t, d) => typeOf(t, d) === 'travel';
+const hasPlan = (t, d) => parksOf(d).length > 0 || ['off', 'misc'].includes(d.type) || !!d.memo || (!isAuto(d) && !pinned(t, d)) || d.items.some(x => !x.meal || !plainMeal(x) || x.res);
+const DAY_OWN = ['pass', 'passEach', 'eeh', 'eehT', 'eehE', 'memo', 'skip', 'items'];
+function swapDays(t, a, b) {
+  const get = d => ({ pin: pinned(t, d), type: d.type, title: isAuto(d) ? '' : d.title, parks: [d, ...d.hops].filter(p => p.park).map(p => ({ park: p.park, t: p === d ? '' : p.t })), main: !!d.park }), p = get(a), q = get(b);
+  const stay = (p.pin && p.title) || (q.pin && q.title);   // a Travel day with a name of its own keeps it, and then the other day does too
+  const lay = (d, me, it) => {
+    clearPark(d); const l = it.parks.map(x => ({ ...x, hours: '', checked: '' }));   // hours belong to the date, so the usual ones fill back in
+    if (me.pin) d.hops = l; else if (it.pin || it.main) { const [x, ...rest] = l; d.park = x ? x.park : ''; d.hops = rest; d.type = it.pin ? (x ? (WATER.includes(x.park) ? 'water' : 'park') : '') : it.type; } else { d.type = it.type; d.hops = l; }
+    d.title = stay ? me.title : it.title;
+  };
+  DAY_OWN.forEach(k => { [a[k], b[k]] = [b[k], a[k]]; }); lay(a, p, q); lay(b, q, p);
+  [a, b].forEach(d => { d.items.forEach(x => withSpending(t, x, d)); if (!d.title) d.title = autoTitle(t, d); }); fillHours(t); applyRates(t);
+}
+// What has a real date on it and would need changing with Disney or the restaurant.
+const dated = d => d.items.filter(x => x.res || x.kind === 'event' || x.ll === 'got').map(x => x.x);
+function swapSays(t, a, b) {
+  const l = [...new Set([...dated(a), ...dated(b)])], some = l.length > 3 ? `${l.slice(0, 2).join(', ')} and ${l.length - 2} more` : l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0];
+  return (hasPlan(t, b) ? `Swapped ${dayName(t, a)} and ${dayName(t, b)}` : `Moved ${dayName(t, a)} to ${dayName(t, b)}`) + (l.length ? `. Remember to rebook ${some}` : '');
+}
+SHEETS.swap = id => {
+  const t = trip(), d = t.days.find(d => d.id === id), here = hasPlan(t, d), l = t.days.filter(x => x !== d && canSwap(t, x) && (here || hasPlan(t, x)));
+  return head('Swap ' + dayName(t, d), `<div class="g">${movedBar()}<p class="dim">Parks, Lightning Lane, meals, events and notes trade places. Flights, cars and hotels stay put.</p>${l.map(x => `<button type="button" class="pickbig swd tone-${parksOf(x).length ? toneOf(parksOf(x)[0]) : 'none'}" data-a="swapWith" data-v="${E(id)}|${E(x.id)}"><span class="f"><b>${dayName(t, x)}</b><small>${E(parksOf(x).join(' and ') || (hasPlan(t, x) ? x.title : 'Nothing planned'))}</small></span><em>${here && hasPlan(t, x) ? 'Swap' : here ? 'Move here' : 'Bring here'}</em></button>`).join('') || '<p>No other day to swap with yet.</p>'}<button type="button" class="txt wide1" data-a="day" data-v="${E(id)}">Back</button></div>`);
 };
+ACT.swapWith = b => {
+  const t = trip(), [a, c] = b.v.split('|').map(id => t.days.find(d => d.id === id)); if (!a || !c || !canSwap(t, a) || !canSwap(t, c)) return;
+  moveAs(hasPlan(t, a) ? swapSays(t, a, c) : swapSays(t, c, a), t => swapDays(t, a, c)); again(); $('#d').scrollTop = 0;
+};
+
+// ── Dragging a day on the calendar, on a computer ──
+// Only the grip in a tile's corner drags, so a click anywhere still opens the day. A phone has the button inside the day instead.
+let dragDay = '';
+const canDrag = (t, d) => !asGuest() && isWide() && canSwap(t, d) && hasPlan(t, d);
+const dayTile = el => { const li = el.closest && el.closest('.cal .days li'), b = li && li.querySelector('[data-a=day]'); return b ? [li, trip().days.find(d => d.id === b.dataset.v)] : []; };
+const noTarget = () => document.querySelectorAll('.cal .drop').forEach(x => { x.classList.remove('drop'); x.querySelector('.dropl')?.remove(); });
+const dragOver = () => { dragDay = ''; noTarget(); $('.cal')?.classList.remove('dragging'); document.querySelectorAll('.cal .nodrop,.cal .lifted').forEach(x => x.classList.remove('nodrop', 'lifted')); };
+document.addEventListener('dragstart', e => {
+  if (!e.target.matches || !e.target.matches('.grip')) return; const [li, d] = dayTile(e.target), t = trip(); if (!d) return;
+  dragDay = d.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dayName(t, d)); const r = li.getBoundingClientRect(); e.dataTransfer.setDragImage(li, e.clientX - r.left, e.clientY - r.top);
+  setTimeout(() => { if (!dragDay) return; $('.cal').classList.add('dragging'); li.classList.add('lifted'); document.querySelectorAll('.cal .days li').forEach(x => { const o = dayTile(x)[1]; if (o && !canSwap(t, o)) x.classList.add('nodrop'); }); });
+});
+document.addEventListener('dragover', e => {
+  if (!dragDay) return; const [li, d] = dayTile(e.target), t = trip(); if (!d || d.id === dragDay || !canSwap(t, d)) { noTarget(); return; }
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (li.classList.contains('drop')) return;
+  noTarget(); li.classList.add('drop'); li.insertAdjacentHTML('beforeend', `<span class="dropl">${hasPlan(t, d) ? 'Swap with' : 'Move to'} ${dayName(t, d)}</span>`);
+});
+document.addEventListener('drop', e => {
+  if (!dragDay) return; e.preventDefault(); const t = trip(), a = t.days.find(d => d.id === dragDay), b = dayTile(e.target)[1]; dragOver(); if (!a || !b || a === b || !canSwap(t, a) || !canSwap(t, b)) return;
+  change(swapSays(t, a, b), t => swapDays(t, a, b));
+});
+document.addEventListener('dragend', dragOver); document.addEventListener('pointerdown', () => { if (dragDay) dragOver(); });

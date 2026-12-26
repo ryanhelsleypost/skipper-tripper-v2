@@ -1,6 +1,6 @@
 // Helpers, the data shape, and saving. Loaded first; every file shares these names.
-const VERSION = '2026-12-24-10';            // bump together with CACHE in sw.js
-const VERSION_NAME = 'At a Glance Rubber Ducky';
+const VERSION = '2026-12-25-1';            // bump together with CACHE in sw.js
+const VERSION_NAME = 'Musical Chairs Rubber Ducky';
 const KEY = 'skipper-tripper-v2';          // localStorage is shared with the other apps on this domain
 
 const $ = q => document.querySelector(q);
@@ -351,7 +351,7 @@ function toast(msg, undo) {
   const el = $('#toast'), up = $('#d').matches(':modal') && el.showPopover;   // an open sheet covers everything else, so lift the message above it
   if (el.showPopover && el.matches(':popover-open')) el.hidePopover();
   if (up) { el.setAttribute('popover', 'manual'); el.showPopover(); $('#d').addEventListener('close', () => el.removeAttribute('popover'), { once: true }); } else el.removeAttribute('popover');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 5000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').hidden = true; }, undo ? 6000 : 5000);
 }
 // Every change goes through here, so it is saved, redrawn, synced and can be undone.
 function change(msg, fn) {

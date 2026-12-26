@@ -314,7 +314,7 @@ const FORM = {
     }); finish();
   },
   edit: (o, b) => {
-    const own = find(trip(), b.v), dest = own && own.meal && trip().days.find(d => d.id === o.day), clash = dest && !dest.items.includes(own) && placedMeal(dest, own.meal, own); if (clash) { toast(`${MEALS[own.meal][0]} is already ${clash.x} that day. Use Move or swap on the day to trade them.`); return; }
+    const own = find(trip(), b.v), dest = own && own.meal && trip().days.find(d => d.id === o.day), clash = dest && !dest.items.includes(own) && placedMeal(dest, own.meal, own); if (clash) { toast(`${MEALS[own.meal][0]} is already ${clash.x} that day. Use Move one thing on the day to trade them.`); return; }
     change('Saved', t => {
       const x = find(t, b.v), from = t.days.find(d => d.items.includes(x)); x.x = o.x.trim(); x.done = !!o.done; if ('t' in o) x.t = o.t; if ('budget' in o) x.budget = num(o.budget); if ('ll' in o) x.ll = o.ll; if ('fee' in o) x.fee = num(o.fee);
       if (!from) { x.ok = !!o.ok; if ('who' in o) x.who = o.who; if ('day' in o) x.day = o.day; }
