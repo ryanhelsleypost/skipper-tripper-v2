@@ -13,7 +13,7 @@ const gcOdd = c => [c.num && c.num.length !== 16 && `This card number has ${plur
 
 function gcRow(c) {
   const line = (k, label, v) => v ? `<div class="gcn"><span class="f"><small>${label}</small><b>${k === 'ean' && !gcShow ? '•'.repeat(v.length) : gcMask(v)}</b></span><button class="alt" data-a="gcCopy" data-v="${E(c.id)}:${k}" aria-label="Copy ${label}, ${E(c.name)}">Copy</button></div>` : `<div class="gcn"><span class="f"><small>${label}</small>Not added</span></div>`;
-  return `<div class="gc"><div class="row"><b class="f">${E(c.name)}</b><b>${c.bal == null ? '' : $c(c.bal)}</b><button class="txt" data-a="gcEdit" data-v="${E(c.id)}" aria-label="Edit ${E(c.name)}">Edit</button></div>${line('num', 'Card number', c.num)}${line('ean', 'EAN', c.ean)}${gcOdd(c).map(x => `<p class="warn">${x}</p>`).join('')}</div>`;
+  return `<div class="gc"><div class="row"><b class="f">${E(c.name)}</b><b>${c.bal == null ? '' : $c(c.bal)}</b>${c.num ? `<button class="txt" data-a="gcShare" data-v="${E(c.id)}" aria-label="Share ${E(c.name)}">Share</button>` : ''}<button class="txt" data-a="gcEdit" data-v="${E(c.id)}" aria-label="Edit ${E(c.name)}">Edit</button></div>${line('num', 'Card number', c.num)}${line('ean', 'EAN', c.ean)}${gcOdd(c).map(x => `<p class="warn">${x}</p>`).join('')}</div>`;
 }
 function vCards(t) {
   const all = gcLoad(); if (t.guestOf || (!all.length && !places(t).some(p => ['wdw', 'dlr', 'dcl'].includes(p)))) return '';
@@ -48,6 +48,13 @@ ACT.gcDel = (b, el) => twice(b, el, 'Tap again to remove it. This can\'t be undo
 ACT.gcCopy = async b => {
   const [id, k] = b.v.split(':'), c = gcLoad().find(c => c.id === id); if (!c || !c[k]) return; const what = k === 'ean' ? 'EAN' : 'Card number';
   try { await navigator.clipboard.writeText(c[k]); toast(`${what} copied, ${c.name}`); } catch (e) { gcShow = true; gcRedraw(); toast("Couldn't copy, so the numbers are showing. Press and hold to copy."); }
+};
+// Both numbers as a message. Each sits on its own line, digits only, so whoever gets it can copy one at a time.
+const gcText = c => [`${c.name === 'Gift card' ? 'Disney gift card' : c.name + ' Disney gift card'}`, `Card number:\n${c.num}`, c.ean && `EAN:\n${c.ean}`].filter(Boolean).join('\n');
+ACT.gcShare = async b => {
+  const c = gcLoad().find(c => c.id === b.v); if (!c || !c.num) return; const text = gcText(c);
+  if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }   // closed without sending
+  try { await navigator.clipboard.writeText(text); toast(`${c.ean ? 'Both numbers' : 'Card number'} copied. Paste into a message.`); } catch (e) { gcShow = true; gcRedraw(); toast("Couldn't share, so the numbers are showing. Press and hold to copy."); }
 };
 document.addEventListener('toggle', e => { if (e.target.id === 'gcs' && e.target.isConnected) { gcOpen = e.target.open; if (!gcOpen && gcShow) { gcShow = false; gcRedraw(); } } }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden && gcShow) { gcShow = false; gcRedraw(); } });
