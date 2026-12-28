@@ -10,7 +10,7 @@ function vMoney(t) {
     <div class="prog" role="img" aria-label="${$0(paid)} paid of ${$0(paid + owe)} due ahead"><i style="width:${pc}%"></i></div>
     ${blank.length ? `<div class="blk"><span class="dim">Not in these totals yet</span>${blank.map(r => `<button data-a="cost" data-v="${E(r.c.id)}">Add ${E(r.c.name)}</button>`).join('')}</div>` : ''}${liveDay(t) >= 0 ? '<button class="go wide1" style="margin-top:14px" data-a="tab" data-v="today">Log an expense</button>' : ''}</section>`;
   const seg = `<div class="segc by" role="group" aria-label="Show">${[['over', 'Overview'], ['plan', 'Payment plan'], ['days', 'Day by day']].map(([k, l]) => `<button class="${moneyView === k ? 'on' : ''}" data-a="moneyView" data-v="${k}" aria-pressed="${moneyView === k}">${l}</button>`).join('')}</div>`;
-  return top + seg + (moneyView === 'plan' ? vPlanPay(t) : moneyView === 'days' ? moneyDays(t) : moneyOver(t, ahead, aside, set, logged));
+  return top + seg + (moneyView === 'plan' ? vPlanPay(t) : moneyView === 'days' ? moneyDays(t) : moneyOver(t, ahead, aside, set, logged) + vCards(t));
 }
 
 function moneyOver(t, ahead, aside, set, logged) {
