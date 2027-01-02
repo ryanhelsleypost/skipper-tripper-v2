@@ -90,7 +90,7 @@ function vFish(t) {
   const cabins = F.cabins.filter(c => !fishGroup || c.group === fishGroup).sort(walkOrder), done = cabins.filter(c => c.done).length;
   const seg = t.guestOf ? '' : `<div class="seg">${[['deliver', 'Deliver'], ['gifts', 'Gifts']].map(([k, l]) => `<button class="${fishView === k ? 'go' : 'alt'}" data-a="fishView" data-v="${k}" aria-pressed="${fishView === k}">${l}</button>`).join('')}</div>`;
   const chips = F.groups.length > 1 ? `<div class="wrap" style="margin-bottom:14px">${[['', 'All groups'], ...F.groups.map(g => [g.id, g.name])].map(([k, l]) => `<button class="${fishGroup === k ? 'go' : 'alt'}" style="font-size:15px" data-a="fishGroup" data-v="${E(k)}" aria-pressed="${fishGroup === k}">${E(l)}</button>`).join('')}</div>` : '';
-  const print = cabins.length ? `<button class="txt" data-a="${t.guestOf ? 'printFish' : 'sheet'}" data-v="${t.guestOf ? 'walk' : 'fishPrint'}">Print / Save PDF</button>` : '';
+  const print = cabins.length ? `<button class="txt" data-a="${t.guestOf ? 'printFish' : 'sheet'}" data-v="${t.guestOf ? 'walk' : 'fishPrint'}">Save as PDF${onIos() ? '' : ' or print'}</button>` : '';
   const top = `<section><div class="row"><h2 class="f">Fish Extender</h2>${t.guestOf ? '' : '<button class="txt" data-a="tab" data-v="plan">Back to Plan</button>'}</div>`;
   const add = t.guestOf ? '' : `<div class="two"><button class="${F.cabins.length ? 'alt' : 'go'}" data-a="sheet" data-v="paste">Paste a sheet</button><button class="alt" data-a="cabin" data-v="">Add a cabin</button></div>`;
   if (t.guestOf && !F.cabins.length) return top + '<p>No cabins to deliver to yet.</p></section>';
@@ -132,9 +132,7 @@ function prepSheet(cs) {
   <table><thead><tr>${['Cabin', 'Name', 'Age', 'M/F', 'Favorites', 'Allergies', 'Celebrating'].map(h => `<th>${h}</th>`).join('')}</tr></thead>${[...cs].sort(walkOrder).map(c => { const l = c.people.length ? c.people : [mkGuest()], extra = [wholeFun(c) && 'Whole cabin celebrating: ' + wholeFun(c), c.notes].filter(Boolean).join('. ');
     return `<tbody>${l.map((p, i) => `<tr class="${i ? '' : 'first'}"><td>${E(c.room || 'Not set')}</td><td>${E(p.name) || 'No names yet'}</td><td>${E(p.age)}</td><td>${p.sex}</td><td>${E(p.likes)}${p.gift ? `${p.likes ? '<br>' : ''}Gift: ${E(p.gift)}` : ''}</td><td><b>${E(p.allergy)}</b></td><td>${E(p.fun)}</td></tr>`).join('')}${extra ? `<tr><td></td><td colspan="6">${E(extra)}</td></tr>` : ''}</tbody>`; }).join('')}</table>`;
 }
-function printFish(t, kind) {
-  const ok = g => (!fishGroup || g.id === fishGroup) && (!t.guestOf || !t.me || !g.who || g.who === t.me), gs = t.fish.groups.filter(ok), cs = t.fish.cabins.filter(c => gs.some(g => g.id === c.group)), prep = kind === 'prep', was = document.title;
-  $('#print').innerHTML = `<h1>${prep ? 'Gift prep' : 'Fish Extender deliveries'}</h1><p>${E(t.name)}${fishGroup ? ', ' + E(groupName(t, fishGroup)) : ''}. ${plural(cs.length, 'cabin')}, ${plural(sum(cs, c => c.people.length), 'guest')}.</p>${prep ? gs.map(g => [g, cs.filter(c => c.group === g.id)]).filter(x => x[1].length).map(([g, l]) => (gs.length > 1 ? `<h2>${E(g.name)}</h2>` : '') + prepSheet(l)).join('') : walkSheet(t, cs)}`;
-  document.title = `${t.name}, ${prep ? 'gift prep' : 'Fish Extender deliveries'}`; addEventListener('afterprint', () => { document.title = was; }, { once: true });   // the PDF takes its name from this
-  window.print();
+function fishPage(t, kind) {
+  const ok = g => (!fishGroup || g.id === fishGroup) && (!t.guestOf || !t.me || !g.who || g.who === t.me), gs = t.fish.groups.filter(ok), cs = t.fish.cabins.filter(c => gs.some(g => g.id === c.group)), prep = kind === 'prep';
+  return [`${t.name}, ${prep ? 'gift prep' : 'Fish Extender deliveries'}`, `<h1>${prep ? 'Gift prep' : 'Fish Extender deliveries'}</h1><p>${E(t.name)}${fishGroup ? ', ' + E(groupName(t, fishGroup)) : ''}. ${plural(cs.length, 'cabin')}, ${plural(sum(cs, c => c.people.length), 'guest')}.</p>${prep ? gs.map(g => [g, cs.filter(c => c.group === g.id)]).filter(x => x[1].length).map(([g, l]) => (gs.length > 1 ? `<h2>${E(g.name)}</h2>` : '') + prepSheet(l)).join('') : walkSheet(t, cs)}`];
 }

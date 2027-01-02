@@ -194,7 +194,7 @@ const SHEETS = {
     const t = trip(), who = infoPeople(t).find(p => p.id === id); if (!who) return head('Personal info', '<p>That person is no longer on this trip.</p>');
     const x = (mine(t) && folkFor(who.name)) || infoOf(t, id) || {}; return personForm(who.name, x, 'info', id, 'info', passNote(t, x));
   },
-  outputs: () => head('Print or export', `<div class="g"><button class="go" data-a="printTrip">Print or save as PDF</button><p class="dim">Bookings, run of show, packing and Fish Extender. No prices.${asGuest() ? '' : ' Confirmation numbers and your stateroom are on it, so mind who gets a copy.'}</p><button class="go" data-a="calendar">Add to a calendar</button><p class="dim">Makes a calendar file with each day and everything that has a time. It's a copy: later changes here won't update your calendar.</p></div>`),
+  outputs: () => head('Save or export', `<div class="g"><button class="go" data-a="printTrip">Save as PDF</button>${onIos() ? '' : '<button class="alt" data-a="printTrip" data-v="print">Print</button>'}<p class="dim">Bookings, run of show, packing and Fish Extender. No prices.${asGuest() ? '' : ' Confirmation numbers and your stateroom are on it, so mind who gets a copy.'}</p><button class="go" data-a="calendar">Add to a calendar</button><p class="dim">Makes a calendar file with each day and everything that has a time. It's a copy: later changes here won't update your calendar.</p></div>`),
   // Adding transportation: first what you're booking, then what it's for, then the form with that filled in.
   ride: v => {
     const t = trip(), [type, dayId = ''] = v.split('|'), cruise = t.parts.cruise && t.board, go = (p, k = '') => `new:${p}:${dayId}:${k}`;

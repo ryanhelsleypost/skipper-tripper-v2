@@ -89,7 +89,7 @@ const ACT = {
   delSched: b => { change('Payment removed', t => { t.sched = t.sched.filter(p => p.id !== b.v); }); close_(); },
   delSet: (b, el) => twice(b, el, 'Tap again to remove them all', () => { change('Payments removed', t => { const p = t.sched.find(p => p.id === b.v), l = setOf(t, p).filter(q => !q.paid); t.sched = t.sched.filter(q => !l.includes(q)); }); close_(); }),
   delPay: b => { change('Payment removed', t => { t.pays = t.pays.filter(p => p.id !== b.v); }); again(); },
-  hotel: b => { from(); open_('hotel', b.v); }, outputs: () => open_('outputs'), printTrip: () => { close_(); printTrip(trip()); },
+  hotel: b => { from(); open_('hotel', b.v); }, outputs: () => open_('outputs'), printTrip: b => { close_(); paper(tripPage(trip()), b.v); },
   calendar: () => saveFile(new Blob([calendarFile(trip())], { type: 'text/calendar' }), trip().name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-') + '.ics'),
   delExp: b => { change('Expense removed', t => { t.exps = t.exps.filter(e => e.id !== b.v); }); close_(); },
   delTrip: (b, el) => twice(b, el, 'Tap again to delete the whole trip', () => { change('Trip deleted', t => { S.trips = S.trips.filter(x => x !== t); S.cur = (S.trips[0] || {}).id || ''; S.tab = 'plan'; }); close_(); }),

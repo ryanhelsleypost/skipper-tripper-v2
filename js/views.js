@@ -165,7 +165,7 @@ function showRows(t, d) {
 }
 function vShow(t) {
   const n = liveDay(t), filters = [['', 'Everything'], ['meal', 'Meals'], ...(t.parts.parks ? [['ll', 'Lightning Lane']] : []), ['travel', 'Travel']];
-  return `<section><div class="row"><h2 class="f">Run of show</h2>${n >= 0 ? '<button class="txt" data-a="jump">Jump to today</button>' : ''}<button class="txt" data-a="outputs">Print or export</button></div>
+  return `<section><div class="row"><h2 class="f">Run of show</h2>${n >= 0 ? '<button class="txt" data-a="jump">Jump to today</button>' : ''}<button class="txt" data-a="outputs">Save or export</button></div>
   <div class="wrap">${filters.map(([k, l]) => `<button class="${filter === k ? 'go' : 'alt'}" style="font-size:15px" data-a="filter" data-v="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
   ${t.days.map((d, i) => {
     const rows = showRows(t, d), plan = sum(d.items, x => x.kind === 'meal' ? x.budget : 0), spent = sum(dayExps(t, d), e => e.amt), dt = fmt(dateOf(t, i), { weekday: 'short', month: 'short', day: 'numeric' });

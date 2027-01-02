@@ -30,7 +30,7 @@ async function getSky(key, place, date) {
 }
 
 // ── The whole trip on paper. Money stays off it, and a guest's copy has no private details to print. ──
-function printTrip(t) {
+function tripPage(t) {
   const table = (heads, rows) => rows.length ? `<table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>` : '';
   const part = (h, body) => body ? `<h2>${h}</h2>${body}` : '', on = id => { const i = t.days.findIndex(d => d.id === id); return i < 0 ? '' : dayLabel(t, i); };
   const at = (id, time) => [on(id), time && clock(time)].filter(Boolean).join(', '), lines = k => [...(t.parts[k] || [])].sort((a, b) => t.days.findIndex(d => d.id === a.day) - t.days.findIndex(d => d.id === b.day) || byTime(a, b));
@@ -42,8 +42,7 @@ function printTrip(t) {
   const days = t.days.map((d, i) => { const rows = showRows(t, d).filter(x => x.kind !== 'spent'); return `<h3>${dayLabel(t, i)}, ${E(d.title)}</h3>${shipFacts(t, d) || d.memo ? `<p>${E([shipFacts(t, d), d.memo].filter(Boolean).join('. '))}</p>` : ''}${table(['Time', 'What', ''], rows.map(x => { const m = d.items.find(y => y.id === x.id); return [x.label || (x.t ? clock(x.t) : 'Any time'), E(x.x), E([x.kind === 'meal' ? mealNote(x.id ? m : x) : (x.note || '').replace(/, \$[\d,.]+$/, ''), m && m.conf && 'Conf. ' + m.conf].filter(Boolean).join(', '))]; })) || '<p>Nothing planned.</p>'}`; }).join('');
   const packing = (t.parts.pack || []).length ? `<ul class="pk">${t.parts.pack.map(x => `<li><span class="box"></span>${E(x.x)}${x.who ? ` (${E(x.who)})` : ''}</li>`).join('')}</ul>` : '';
   filter = was;
-  $('#print').innerHTML = `<h1>${E(t.name)}</h1><p>${fmt(t.start, { month: 'long', day: 'numeric' })} to ${fmt(endOf(t), { month: 'long', day: 'numeric', year: 'numeric' })}${t.names.length ? '. ' + E(t.names.join(', ')) : ''}</p>${part('Flights', flights)}${part('Hotels', hotels)}${part('Cruise', cruise && `<p>${cruise}</p>`)}${part('Rides and rentals', rides)}${part('Run of show', days)}${part('Packing', packing)}${t.parts.fish && t.fish.cabins.length ? part('Fish Extender deliveries', walkSheet(t, t.fish.cabins)) : ''}`;
-  window.print();
+  return [t.name, `<h1>${E(t.name)}</h1><p>${fmt(t.start, { month: 'long', day: 'numeric' })} to ${fmt(endOf(t), { month: 'long', day: 'numeric', year: 'numeric' })}${t.names.length ? '. ' + E(t.names.join(', ')) : ''}</p>${part('Flights', flights)}${part('Hotels', hotels)}${part('Cruise', cruise && `<p>${cruise}</p>`)}${part('Rides and rentals', rides)}${part('Run of show', days)}${part('Packing', packing)}${t.parts.fish && t.fish.cabins.length ? part('Fish Extender deliveries', walkSheet(t, t.fish.cabins)) : ''}`];
 }
 
 // ── Calendar file. Times are "floating": they show as the local time wherever you are, which is how the trip is entered. ──
@@ -71,8 +70,8 @@ function calendarFile(t) {
   filter = was;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Skipper Tripper//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:' + esc(t.name), ...out, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }
-async function saveFile(blob, name) {
+async function saveFile(blob, name, share = true) {
   const file = new File([blob], name, { type: blob.type });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (share && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
